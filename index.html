@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1D5A69">
+<title>근로시간 기록부</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231D5A69'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='white' stroke-width='2.5'/%3E%3Cpath d='M16 10v6l4 3' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: 타임카드 한 장(시계) 위에 탭으로 내역·급여·확인서·설정을 겹친 사무용 도구. 모바일 우선 한 열, 넓으면 두 열 */
+:root{
+  --bg:#EEF2F1; --surface:#FFFFFF; --sunk:#F6F8F8; --ink:#16232A; --muted:#5A6A71; --line:#D5DDDF;
+  --accent:#1D5A69; --accent-ink:#FFFFFF; --accent-weak:#DFECEF;
+  --warn:#A04E15; --warn-weak:#F8E9DC; --bad:#B0261D; --bad-weak:#F8E1DF; --ok:#2B7349; --ok-weak:#DFF0E5;
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1518; --surface:#162025; --sunk:#111A1E; --ink:#E4EBED; --muted:#93A4AA; --line:#28373D;
+  --accent:#72B9C9; --accent-ink:#0E1518; --accent-weak:#1A3239;
+  --warn:#E5A06A; --warn-weak:#3A2a1D; --bad:#F08C84; --bad-weak:#3D1F1D; --ok:#73CF98; --ok-weak:#1B3326; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1518; --surface:#162025; --sunk:#111A1E; --ink:#E4EBED; --muted:#93A4AA; --line:#28373D;
+  --accent:#72B9C9; --accent-ink:#0E1518; --accent-weak:#1A3239;
+  --warn:#E5A06A; --warn-weak:#3A2a1D; --bad:#F08C84; --bad-weak:#3D1F1D; --ok:#73CF98; --ok-weak:#1B3326; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:1040px;margin:0 auto}
+h1,h2,h3{text-wrap:balance;margin:0;line-height:1.3}
+h2{font-size:18px}h3{font-size:15px}
+.num,.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:18px 0 12px}
+.brand{display:flex;flex-direction:column;min-width:0;flex:1}
+.brand h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.brand small{color:var(--muted);font-size:13px}
+.conn{font-size:12px;color:var(--muted)}
+html,body{margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.acct{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.auth{max-width:420px;margin:24px auto}
+.auth .card{display:flex;flex-direction:column;gap:12px}
+select.wsel{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+
+nav.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:18px;scrollbar-width:none}
+nav.tabs button{border:0;background:none;padding:10px 12px;white-space:nowrap;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;cursor:pointer}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+
+.banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:14px;background:var(--warn-weak);color:var(--ink);border:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:860px){.grid2{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;min-width:0}
+.card h2{margin-bottom:12px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spread{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:500;min-height:40px}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.big{font-size:17px;padding:14px 20px;min-height:54px;flex:1}
+.btn.ghost{border-color:transparent;background:none;color:var(--accent);padding:6px 8px;min-height:32px}
+.btn.danger{color:var(--bad)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+
+/* 타임카드 */
+.clock{position:relative;overflow:hidden}
+.clock .date{color:var(--muted);font-size:14px}
+.clock .now{font-family:var(--f-mono);font-size:clamp(40px,11vw,60px);font-weight:600;letter-spacing:.02em;line-height:1.1;margin:4px 0 10px;font-variant-numeric:tabular-nums}
+.punch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0 14px}
+.punch div{background:var(--sunk);padding:8px 10px;min-width:0}
+.punch span{display:block;font-size:11px;letter-spacing:.06em;color:var(--muted)}
+.punch b{font-family:var(--f-mono);font-size:17px;font-variant-numeric:tabular-nums}
+.state{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:3px 10px;border-radius:999px;background:var(--sunk);border:1px solid var(--line)}
+.state i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.state.on i{background:var(--ok)} .state.on{background:var(--ok-weak)}
+.state.brk i{background:var(--warn)} .state.brk{background:var(--warn-weak)}
+
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+label.f > span b{color:var(--bad);font-weight:500}
+.inp,label.f input,label.f select,label.f textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:15px;min-width:0}
+label.f textarea{min-height:84px;resize:vertical}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.full{grid-column:1/-1}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.stat span{display:block;font-size:12px;color:var(--muted)}
+.stat b{font-family:var(--f-mono);font-size:18px;font-variant-numeric:tabular-nums;word-break:keep-all}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent)}
+
+.chip{display:inline-block;font-size:11.5px;font-weight:500;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:var(--sunk);white-space:nowrap;color:var(--ink)}
+.chip.live{background:var(--ok-weak);border-color:transparent}
+.chip.late{background:var(--warn-weak);border-color:transparent}
+.chip.edit{background:var(--accent-weak);border-color:transparent}
+.chip.void{background:var(--bad-weak);border-color:transparent}
+
+.elist{display:flex;flex-direction:column}
+.eitem{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;width:100%}
+.eitem:first-child{border-top:0}
+.eitem .d{font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.eitem .t{min-width:0}
+.eitem .t p{margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:13px}
+.eitem .h{font-family:var(--f-mono);font-weight:600;text-align:right;white-space:nowrap}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--sunk);font-weight:500;color:var(--muted);white-space:nowrap;font-size:12.5px}
+td.n,th.n{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--sunk)}
+tr.voided td{text-decoration:line-through;color:var(--muted)}
+tfoot td{font-weight:600;background:var(--sunk)}
+.wtask{max-width:340px;min-width:180px}
+
+.monthnav{display:flex;align-items:center;gap:6px}
+.monthnav b{font-size:17px;min-width:120px;text-align:center}
+
+.formula{display:flex;flex-direction:column;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.formula div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 12px;border-top:1px solid var(--line);background:var(--surface)}
+.formula div:first-child{border-top:0}
+.formula div p{margin:2px 0 0;font-size:12.5px;color:var(--muted);font-family:var(--f-mono);grid-column:1/-1}
+.formula div b{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
+.formula div.total{background:var(--accent-weak)}
+.formula div.total b{font-size:18px}
+
+.empty{padding:28px 18px;text-align:center;border:1px dashed var(--line);border-radius:var(--r);background:var(--surface)}
+.empty h2{margin-bottom:6px}
+.empty p{color:var(--muted);margin:0 0 14px}
+
+ul.check{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+ul.check li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14px}
+ul.check li::before{content:"";width:16px;height:16px;border:1.5px solid var(--accent);border-radius:4px;margin-top:3px}
+ul.check li b{display:block}
+
+/* 확인서 미리보기 */
+.doc{background:#fff;color:#111;border:1px solid var(--line);border-radius:6px;padding:28px 24px;font-size:13px;overflow-x:auto}
+.doc h1{font-size:20px;text-align:center;letter-spacing:.3em;margin-bottom:18px}
+.doc table{font-size:12px;color:#111}
+.doc th,.doc td{border:1px solid #888;padding:5px 6px}
+.doc th{background:#f1f1f1;color:#111}
+.doc .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px;margin-bottom:14px}
+.doc .sign{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:28px}
+.doc .sign div{border-top:1px solid #333;padding-top:6px}
+
+/* 모달 */
+.modal{position:fixed;inset:0;background:rgba(10,18,22,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0}
+@media(min-width:640px){.modal{align-items:center;padding:24px}}
+.sheet{background:var(--surface);color:var(--ink);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:20px max(18px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));border:1px solid var(--line)}
+@media(min-width:640px){.sheet{border-radius:14px}}
+.sheet .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px}
+.sheet .ft{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.err{color:var(--bad);font-size:14px;margin-top:10px;min-height:1em}
+.note{font-size:13px;color:var(--muted);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.note.warn{background:var(--warn-weak);border-color:transparent;color:var(--ink)}
+.hist{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.hist div{border-left:2px solid var(--line);padding-left:10px}
+.kv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 12px;font-size:14px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;white-space:pre-wrap;word-break:break-word}
+.atts{display:flex;flex-wrap:wrap;gap:6px}
+.photos{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.thumb{position:relative;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--sunk);cursor:pointer;aspect-ratio:1;max-width:100%;display:block;width:100%}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb span{position:absolute;left:0;right:0;bottom:0;font-family:var(--f-mono);font-size:11px;padding:2px 5px;background:rgba(10,18,22,.62);color:#fff;text-align:left}
+.thumb.file{display:flex;align-items:center;justify-content:center;font-size:12px;padding:6px;text-align:center;word-break:break-all;color:var(--ink)}
+.upl{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px dashed var(--accent);color:var(--accent);border-radius:8px;padding:9px 14px;min-height:40px;cursor:pointer;font-weight:500;background:var(--accent-weak)}
+.upl input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.upl:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.viewer{display:flex;flex-direction:column;gap:10px}
+.viewer .stage{background:#0b1114;border-radius:8px;display:flex;align-items:center;justify-content:center;min-height:200px;overflow:hidden}
+.viewer .stage img{max-width:100%;max-height:68vh;object-fit:contain;display:block}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:60;max-width:90vw}
+@media (prefers-reduced-motion: no-preference){.btn{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>근로시간 기록부</h1><small id="bizLine">재택·비정기 시간제 근로 기록과 급여 근거</small></div>
+    <select class="wsel" id="workerSel" aria-label="근로자 선택" hidden></select>
+    <div class="acct"><span class="conn" id="conn">연결 중…</span><button class="btn ghost" data-act="logout" id="logoutBtn" hidden>로그아웃</button></div>
+  </header>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button data-act="tab" data-v="record" aria-selected="true">오늘 기록</button>
+    <button data-act="tab" data-v="list" aria-selected="false">근로 내역</button>
+    <button data-act="tab" data-v="pay" aria-selected="false">급여 계산</button>
+    <button data-act="tab" data-v="report" aria-selected="false">확인서·내보내기</button>
+    <button data-act="tab" data-v="settings" aria-selected="false">설정</button>
+  </nav>
+  <div id="banner"></div>
+  <main id="view"></main>
+</div>
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+(() => {
+'use strict';
+const DEF_CONFIG = {
+  bizName:'', ownerName:'', bizNo:'', bizAddr:'',
+  fiveOrMore:true, minWage:10320,
+  places:['재택(자택)','병원','병원 외부 업무'],
+  cats:['블로그·콘텐츠 작성','홈페이지·SNS 관리','회계·장부 정리','예약·상담 응대','자료 조사·정리','물품·재고 관리','직원 상담','직원 면접','기타']
+};
+const SB_URL='https://vxludndlufzeltpoockk.supabase.co';
+const SB_KEY='sb_publishable_Ra_2R2CTB6y_dTh5I-IiAg_ywC7ndVG';   // 공개용 키. 실제 보호는 데이터베이스 접근 규칙(RLS)
+const S = {
+  view:'record', db:null, user:null, assets:null, dl:true, uid:null, canWrite:false, email:'', role:null, auth:'loading', myWorker:null, members:[], urls:{},
+  config:{...DEF_CONFIG}, workers:[], entries:[], payments:[], approvals:[], isOwner:false,
+  got:{config:false,workers:false,entries:false,payments:false,approvals:false}, loaded:false, noDb:false, slow:false,
+  workerId:null, month:ymd(new Date()).slice(0,7), showVoided:false,
+  sel:{place:null, placeDetail:'', cat:null}, formAtt:[], names:{}
+};
+
+/* ---------- 도우미 ---------- */
+function pad(n){return String(n).padStart(2,'0')}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function hm(ms){const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())}
+function hms(ms){const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
+function parseLocal(date,time){return new Date(date+'T'+time+':00').getTime()}
+function dObj(s){return new Date(s+'T00:00:00')}
+const DOW=['일','월','화','수','목','금','토'];
+function dow(s){return DOW[dObj(s).getDay()]}
+function weekStart(s){const d=dObj(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
+function addDays(s,n){const d=dObj(s);d.setDate(d.getDate()+n);return ymd(d)}
+function daysBetween(a,b){return Math.round((dObj(b)-dObj(a))/86400000)}
+function fmtMin(m){m=Math.max(0,Math.round(m));return Math.floor(m/60)+'시간 '+pad(m%60)+'분'}
+function fmtH(m){return (Math.round(m/6)/10).toFixed(1)+'h'}
+function won(n){return Math.round(n||0).toLocaleString('ko-KR')+'원'}
+function num(n){return Math.round(n||0).toLocaleString('ko-KR')}
+function monthLabel(m){const [y,mm]=m.split('-');return y+'년 '+(+mm)+'월'}
+function shiftMonth(m,k){const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function rid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function safeUrl(u){return typeof u==='string'&&(u.startsWith('https://')||u.startsWith('/_blob/'))?u:''}
+function toast(msg){const r=document.getElementById('toastRoot');r.innerHTML='<div class="toast" role="status">'+esc(msg)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(()=>r.innerHTML='',2600)}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+
+/* ---------- 계산 ---------- */
+function worker(){return S.workers.find(w=>w.id===S.workerId)||null}
+function rateAt(w,date){
+  const h=(w&&w.wages||[]).slice().sort((a,b)=>a.from<b.from?-1:1);
+  if(!h.length) return 0;
+  let r=h[0].rate; for(const x of h){if(x.from<=date) r=x.rate}
+  return +r||0;
+}
+function nightMinutes(start,end){
+  let tot=0; const d=new Date(start); d.setHours(0,0,0,0); d.setDate(d.getDate()-1);
+  while(d.getTime()<end){
+    const a=new Date(d); a.setHours(22,0,0,0); const b=new Date(d); b.setDate(b.getDate()+1); b.setHours(6,0,0,0);
+    const s=Math.max(start,a.getTime()), e=Math.min(end,b.getTime()); if(e>s) tot+=(e-s)/60000;
+    d.setDate(d.getDate()+1);
+  }
+  return Math.floor(tot);
+}
+function workedMin(e){return Math.max(0,Math.floor((e.end-e.start)/60000)-(+e.breakMin||0))}
+function requiredBreak(e){const span=Math.floor((e.end-e.start)/60000)-(+e.breakMin||0);return span>=480?60:span>=240?30:0}
+
+/* 근로자 1인의 전체 기록을 주(월~일) 단위로 계산: 하루 8시간·주 40시간 초과=연장, 22~06시=야간, 주 15시간 이상=주휴 */
+function compute(wid){
+  const w=S.workers.find(x=>x.id===wid); const five=!!S.config.fiveOrMore;
+  const es=S.entries.filter(e=>e.workerId===wid&&!e.voided&&e.end).sort((a,b)=>a.start-b.start);
+  const per={}, weeks={};
+  for(const e of es){
+    const wk=weekStart(e.date);
+    const W=weeks[wk]||(weeks[wk]={start:wk,end:addDays(wk,6),day:{},reg:0,worked:0,ot:0,night:0,base:0,otP:0,nP:0,entries:0});
+    const m=workedMin(e), prev=W.day[e.date]||0;
+    const dailyOT=Math.max(0,prev+m-480)-Math.max(0,prev-480);
+    W.day[e.date]=prev+m;
+    const regPart=m-dailyOT, avail=Math.max(0,2400-W.reg), regFinal=Math.min(regPart,avail), weekOT=regPart-regFinal;
+    W.reg+=regFinal;
+    const ot=dailyOT+weekOT, night=Math.min(m,nightMinutes(e.start,e.end)), rate=rateAt(w,e.date);
+    const base=m*rate/60, otP=five?ot*rate/60*0.5:0, nP=five?night*rate/60*0.5:0;
+    per[e.id]={m,ot,night,rate,base,otP,nP};
+    W.worked+=m;W.ot+=ot;W.night+=night;W.base+=base;W.otP+=otP;W.nP+=nP;W.entries++;
+  }
+  for(const k in weeks){
+    const W=weeks[k]; const on=w&&w.juhyu!==false;
+    W.juMin=on&&W.reg>=900?Math.min(W.reg,2400)/2400*480:0;
+    W.juRate=rateAt(w,W.end); W.juPay=W.juMin*W.juRate/60; W.month=W.end.slice(0,7);
+  }
+  return {per,weeks,five};
+}
+function monthCalc(wid,month){
+  const c=compute(wid); const r={worked:0,ot:0,night:0,base:0,otP:0,nP:0,juMin:0,juPay:0,days:new Set(),entries:[],weeks:[],rates:new Set()};
+  for(const e of S.entries){ if(e.workerId!==wid||e.voided||!e.end||e.date.slice(0,7)!==month) continue;
+    const p=c.per[e.id]; if(!p) continue; r.entries.push(e);
+    r.worked+=p.m;r.ot+=p.ot;r.night+=p.night;r.base+=p.base;r.otP+=p.otP;r.nP+=p.nP;r.days.add(e.date);r.rates.add(p.rate);}
+  const first=month+'-01', last=addDays(shiftMonth(month,1)+'-01',-1);
+  for(const k of Object.keys(c.weeks).sort()){const W=c.weeks[k]; if(W.end>=first&&W.start<=last){r.weeks.push(W); if(W.month===month){r.juMin+=W.juMin;r.juPay+=W.juPay}}}
+  r.entries.sort((a,b)=>a.start-b.start);
+  r.gross=Math.round(r.base)+Math.round(r.otP)+Math.round(r.nP)+Math.round(r.juPay);
+  r.per=c.per; r.five=c.five; return r;
+}
+
+/* ---------- Supabase 저장소 ---------- */
+let sb=null;
+const toIso=v=>v==null?null:new Date(v).toISOString();
+const toMs=v=>v?Date.parse(v):null;
+function cleanAtt(list){return (list||[]).map(a=>{const o={...a};delete o.url;return o})}
+function mapWorker(r){return {id:r.id,name:r.name,relation:r.relation,job:r.job,type:r.type,hireDate:r.hire_date||'',weeklyHours:r.weekly_hours,juhyu:r.juhyu,retired:r.retired,wages:r.wages||[],loginEmail:r.login_email||'',createdAt:toMs(r.created_at)}}
+function mapEntry(r){return {id:r.id,workerId:r.worker_id,date:r.work_date,start:toMs(r.start_at),end:toMs(r.end_at),breakMin:r.break_min,breakStart:toMs(r.break_start),place:r.place,placeDetail:r.place_detail,category:r.category,tasks:r.tasks,output:r.output,attachments:r.attachments||[],method:r.method,lateReason:r.late_reason,voided:r.voided,voidReason:r.void_reason,voidedAt:toMs(r.voided_at),createdAt:toMs(r.created_at),createdBy:r.created_by,updatedAt:toMs(r.updated_at),history:[]}}
+function mapPay(r){return {id:r.id,workerId:r.worker_id,period:r.period,paidDate:r.paid_date,gross:+r.gross,ded:r.ded||{},net:+r.net,method:r.method,memo:r.memo,attachments:r.attachments||[],calcGross:r.calc_gross==null?null:+r.calc_gross,voided:r.voided,voidReason:r.void_reason,createdAt:toMs(r.created_at),createdBy:r.created_by,updatedAt:toMs(r.updated_at),history:[]}}
+function entryRow(d){const o={};const m={date:'work_date',start:'start_at',end:'end_at',breakMin:'break_min',place:'place',placeDetail:'place_detail',category:'category',tasks:'tasks',output:'output',attachments:'attachments',voided:'voided',voidReason:'void_reason'};
+  for(const k in d){if(!(k in m)) continue; let v=d[k]; if(k==='start'||k==='end') v=toIso(v); if(k==='attachments') v=cleanAtt(v); o[m[k]]=v} return o}
+function payRow(d){return {worker_id:d.workerId,period:d.period,paid_date:d.paidDate,gross:d.gross,ded:d.ded,net:d.net,method:d.method,memo:d.memo,attachments:cleanAtt(d.attachments),calc_gross:d.calcGross}}
+async function fetchAll(t,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select('*').order(order).range(from,from+999);if(error) throw error;out=out.concat(data);if(data.length<1000) break;from+=1000}return out}
+async function signAll(lists){
+  const paths=[...new Set(lists.flat().map(a=>a&&a.id).filter(p=>typeof p==='string'&&p.includes('/')&&!S.urls[p]))];
+  for(let i=0;i<paths.length;i+=100){
+    const {data}=await sb.storage.from('evidence').createSignedUrls(paths.slice(i,i+100),43200);
+    (data||[]).forEach(d=>{if(d.signedUrl) S.urls[d.path]=d.signedUrl});
+  }
+  lists.flat().forEach(a=>{if(a&&S.urls[a.id]) a.url=S.urls[a.id]});
+}
+let loading=null;
+async function loadAll(){
+  if(loading) return loading;
+  loading=(async()=>{
+    const [c,w,e,eh,p,ph,a,m]=await Promise.all([fetchAll('config','id'),fetchAll('workers','created_at'),fetchAll('entries','start_at'),fetchAll('entry_history','at'),fetchAll('payments','created_at'),fetchAll('payment_history','at'),fetchAll('approvals','approved_at'),fetchAll('members','created_at')]);
+    S.config={...DEF_CONFIG,...((c[0]&&c[0].data)||{})};
+    S.members=m; S.names={}; m.forEach(x=>S.names[x.user_id]=(x.role==='owner'?'사업주 ':'')+x.email);
+    S.workers=w.map(mapWorker);
+    const ents=e.map(mapEntry), byId={}; ents.forEach(x=>byId[x.id]=x);
+    eh.forEach(h=>{const t=byId[h.entry_id]; if(!t) return; const o=mapEntry(h.old), n=mapEntry(h.new); const ch=diffEntry(o,n);
+      if(o.voided!==n.voided) ch.push(n.voided?'무효 처리':'무효 취소'); t.history.push({at:toMs(h.at),by:h.by,reason:h.reason,changes:ch.length?ch:['변경 없음']})});
+    const pays=p.map(mapPay), pById={}; pays.forEach(x=>pById[x.id]=x);
+    ph.forEach(h=>{const t=pById[h.payment_id]; if(!t) return; const o=h.old,n=h.new,ch=[];
+      if(o.gross!==n.gross) ch.push('세전 '+num(o.gross)+' → '+num(n.gross)); if(o.net!==n.net) ch.push('실지급 '+num(o.net)+' → '+num(n.net));
+      if(o.paid_date!==n.paid_date) ch.push('지급일 '+o.paid_date+' → '+n.paid_date); if(o.memo!==n.memo) ch.push('메모 변경');
+      if(JSON.stringify(o.attachments)!==JSON.stringify(n.attachments)) ch.push('증빙 '+(o.attachments||[]).length+'개 → '+(n.attachments||[]).length+'개');
+      if(o.voided!==n.voided) ch.push(n.voided?'무효 처리':'무효 취소');
+      t.history.push({at:toMs(h.at),by:h.by,reason:h.reason,changes:ch.length?ch:['변경 없음']})});
+    const groups={}; a.forEach(r=>{const k=r.worker_id+'_'+r.month;(groups[k]=groups[k]||[]).push({workerId:r.worker_id,month:r.month,approvedAt:toMs(r.approved_at),approvedBy:r.approved_by,fp:r.fp,count:r.entry_count,worked:r.worked_min,gross:+r.gross,note:r.note})});
+    S.approvals=Object.values(groups).map(g=>({...g[g.length-1],prev:g.slice(0,-1)}));
+    await signAll([...ents.map(x=>x.attachments),...pays.map(x=>x.attachments)]);
+    S.entries=ents; S.payments=pays; S.loaded=true; S.slow=false;
+    if(S.role==='worker') S.workerId=S.myWorker; else pickWorker();
+  })();
+  try{await loading}catch(err){console.warn(err);S.slow=true;toast('기록을 불러오지 못했습니다. 네트워크를 확인하세요.')}finally{loading=null}
+  renderConn(); render();
+}
+let reloadT=null;
+function scheduleReload(){clearTimeout(reloadT);reloadT=setTimeout(loadAll,400)}
+async function uploadFile(f){
+  const ext=((f.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||(f.type.split('/')[1]||'bin').replace('jpeg','jpg');
+  const path=S.uid+'/'+ymd(new Date())+'/'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)+'.'+ext;
+  const {error}=await sb.storage.from('evidence').upload(path,f,{contentType:f.type||undefined,upsert:false});
+  if(error) throw error;
+  const {data}=await sb.storage.from('evidence').createSignedUrl(path,43200);
+  if(data&&data.signedUrl) S.urls[path]=data.signedUrl;
+  return {id:path,url:S.urls[path]||''};
+}
+function errMsg(e){const m=(e&&e.message)||'';return /[가-힣]/.test(m)?m.replace(/^.*?:\s*/,''):(/JWT|auth/i.test(m)?'로그인이 만료되었습니다. 다시 로그인하세요.':'저장하지 못했습니다. 잠시 뒤 다시 시도하세요.')}
+
+/* ---------- 로그인 ---------- */
+async function init(){
+  setInterval(tick,1000);
+  if(!window.supabase){S.auth='nolib';renderAuth();return}
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  S.assets={upload:uploadFile};
+  sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_OUT'){location.reload()} else if(ev==='SIGNED_IN'&&S.auth!=='in'&&S.auth!=='checking'){afterLogin(session)} });
+  const {data}=await sb.auth.getSession();
+  if(data&&data.session) afterLogin(data.session); else {S.auth='out';renderAuth()}
+}
+async function afterLogin(session){
+  if(!session||S.auth==='checking'||S.auth==='in') return;
+  S.auth='checking'; S.uid=session.user.id; S.email=session.user.email||''; renderAuth();
+  const {data:role,error}=await sb.rpc('join_workspace');
+  if(error){S.auth='err';S.authErr=errMsg(error);renderAuth();return}
+  if(!role){S.auth='nomember';renderAuth();return}
+  const {data:me}=await sb.from('members').select('*').eq('user_id',S.uid).maybeSingle();
+  S.role=role; S.isOwner=role==='owner'; S.myWorker=me&&me.worker_id; S.canWrite=true; S.auth='in';
+  if(S.role==='worker'&&!S.myWorker){S.auth='nomember';renderAuth();return}
+  document.getElementById('tabs').hidden=false; document.getElementById('logoutBtn').hidden=false;
+  sb.channel('worklog').on('postgres_changes',{event:'*',schema:'public'},scheduleReload).subscribe();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') scheduleReload()});
+  renderConn(); render(); loadAll();
+}
+function renderAuth(){
+  document.getElementById('tabs').hidden=true; document.getElementById('workerSel').hidden=true;
+  document.getElementById('logoutBtn').hidden=!(S.auth==='nomember'||S.auth==='err');
+  document.getElementById('conn').textContent=S.email||'';
+  document.getElementById('banner').innerHTML='';
+  const v=document.getElementById('view'); let h='';
+  if(S.auth==='loading'||S.auth==='checking') h='<div class="empty"><h2>확인하는 중입니다</h2><p>로그인 정보를 확인하고 있습니다.</p></div>';
+  else if(S.auth==='nolib') h='<div class="empty"><h2>연결 도구를 불러오지 못했습니다</h2><p>인터넷 연결을 확인하고 새로 고침하세요.</p></div>';
+  else if(S.auth==='out') h='<div class="auth"><form class="card" id="authForm" novalidate><h2>로그인</h2>'+
+    '<label class="f"><span>이메일</span><input type="email" id="authEmail" autocomplete="email" required></label>'+
+    '<label class="f"><span>비밀번호 (8자 이상)</span><input type="password" id="authPw" autocomplete="current-password" minlength="8" required></label>'+
+    '<div class="row"><button class="btn pri" type="submit" data-mode="in" style="flex:1">로그인</button><button class="btn" type="submit" data-mode="up" style="flex:1">처음 가입</button></div>'+
+    '<div class="err" id="authErr"></div><p class="small muted" style="margin:0">처음이면 이메일과 비밀번호를 정해 <b>처음 가입</b>을 누르세요. 확인 메일의 링크를 누른 뒤 다시 로그인하면 됩니다. 근로자는 사업주가 등록해 둔 이메일로 가입해야 연결됩니다.</p></form></div>';
+  else if(S.auth==='nomember') h='<div class="auth"><div class="card"><h2>아직 연결되지 않은 계정입니다</h2><p class="small" style="margin:0">'+esc(S.email)+'</p>'+
+    '<p class="small muted" style="margin:0"><b>근로자</b>라면 사업주에게 이 이메일을 근로자 정보의 <b>로그인 이메일</b>에 등록해 달라고 한 뒤 새로 고침하세요. 가입 확인 메일의 링크를 먼저 눌러야 합니다.</p>'+
+    '<form id="claimForm" novalidate style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px"><b class="small">사업주 최초 등록</b><label class="f"><span>사업주 등록 코드</span><input id="claimCode" autocomplete="off"></label><button class="btn pri" type="submit">사업주로 등록</button><div class="err" id="claimErr"></div></form></div></div>';
+  else h='<div class="empty"><h2>문제가 생겼습니다</h2><p>'+esc(S.authErr||'')+'</p></div>';
+  v.innerHTML=h;
+}
+document.addEventListener('submit',async ev=>{
+  if(ev.target.id==='authForm'){
+    ev.preventDefault();
+    const mode=(ev.submitter&&ev.submitter.dataset.mode)||'in', email=document.getElementById('authEmail').value.trim(), pw=document.getElementById('authPw').value, out=document.getElementById('authErr');
+    if(!email||pw.length<8){out.textContent='이메일과 8자 이상 비밀번호를 입력하세요.';return}
+    out.textContent='';
+    if(mode==='up'){
+      const {error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});
+      out.textContent=error?errMsgAuth(error):'확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 여기서 로그인하세요.';
+    } else {
+      const {error}=await sb.auth.signInWithPassword({email,password:pw});
+      if(error) out.textContent=errMsgAuth(error);
+    }
+  } else if(ev.target.id==='claimForm'){
+    ev.preventDefault();
+    const {error}=await sb.rpc('claim_owner',{p_code:document.getElementById('claimCode').value.trim()});
+    if(error){document.getElementById('claimErr').textContent=errMsg(error);return}
+    const {data}=await sb.auth.getSession(); afterLogin(data.session);
+  }
+},true);
+function errMsgAuth(e){const m=(e&&e.message)||'';
+  if(/Invalid login/i.test(m)) return '이메일이나 비밀번호가 맞지 않습니다.';
+  if(/not confirmed/i.test(m)) return '가입 확인 메일의 링크를 먼저 눌러 주세요.';
+  if(/already registered/i.test(m)) return '이미 가입된 이메일입니다. 로그인을 누르세요.';
+  if(/rate limit/i.test(m)) return '요청이 너무 잦습니다. 잠시 뒤 다시 시도하세요.';
+  return m||'로그인하지 못했습니다.'}
+
+/* ---------- 사업주 월별 확인 ---------- */
+function approvalOf(wid,month){return S.approvals.find(a=>a.workerId===wid&&a.month===month)||null}
+function monthEntriesAll(wid,month){return S.entries.filter(e=>e.workerId===wid&&e.date.slice(0,7)===month&&e.end).sort((a,b)=>a.id<b.id?-1:1)}
+/* 기록 지문: 그 달 기록 내용을 이어 붙인 문자열의 FNV-1a 해시. 한 글자라도 바뀌면 값이 달라짐 */
+function fingerprint(wid,month){
+  const s=monthEntriesAll(wid,month).map(e=>[e.id,e.start,e.end,+e.breakMin||0,e.place,e.placeDetail,e.category,e.tasks,e.output,e.voided?1:0,(e.attachments||[]).length].join('|')).join('\n');
+  let h=0x811c9dc5; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}
+  return h.toString(16).padStart(8,'0').toUpperCase();
+}
+function lastChange(e){return Math.max(e.createdAt||0,e.updatedAt||0,e.voidedAt||0,...(e.history||[]).map(h=>h.at||0))}
+function approvalState(wid,month){
+  const a=approvalOf(wid,month); if(!a) return {a:null,changed:false,after:[]};
+  const after=monthEntriesAll(wid,month).filter(e=>lastChange(e)>a.approvedAt);
+  return {a,changed:fingerprint(wid,month)!==a.fp,after};
+}
+function approvalCard(){
+  const w=worker(), st=approvalState(S.workerId,S.month), a=st.a, r=monthCalc(S.workerId,S.month);
+  let body;
+  if(!a) body='<p class="small" style="margin:0 0 10px"><span class="chip late">미확인</span> 원장님(사업주)이 '+monthLabel(S.month)+' 기록을 아직 확인하지 않았습니다.</p>';
+  else body='<p class="small" style="margin:0 0 6px">'+(st.changed?'<span class="chip void">확인 후 변경됨</span>':'<span class="chip live">사업주 확인 완료</span>')+' '+ymd(new Date(a.approvedAt))+' '+hm(a.approvedAt)+' · '+esc(nameOf(a.approvedBy))+'</p>'+
+    '<p class="small muted" style="margin:0 0 10px">확인 당시: 근무 '+a.count+'건 · '+fmtMin(a.worked)+' · 세전 '+won(a.gross)+' · 기록 지문 <span class="mono">'+esc(a.fp)+'</span>'+(a.note?'<br>메모: '+esc(a.note):'')+'</p>'+
+    (st.changed?'<div class="note warn" style="margin-bottom:10px">확인한 뒤 '+(st.after.length?st.after.length+'건의 기록이 추가·수정·무효 처리되었습니다':'기록 내용이 바뀌었습니다')+'. 바뀐 내용을 보고 다시 확인해 주세요. 이전 확인 기록도 함께 보관됩니다.</div>':'')+
+    ((a.prev||[]).length?'<p class="small muted" style="margin:0 0 10px">이전 확인 '+a.prev.length+'회: '+a.prev.map(p=>ymd(new Date(p.approvedAt))+' ('+esc(p.fp)+')').join(', ')+'</p>':'');
+  const btn=S.isOwner&&S.canWrite?'<button class="btn '+(!a||st.changed?'pri':'')+'" data-act="approve">'+(a?'다시 확인':monthLabel(S.month)+' 기록 확인')+'</button>'
+    :(!S.isOwner?'<p class="small muted" style="margin:0">확인은 이 기록부의 소유자(사업주) 계정에서만 할 수 있습니다.</p>':'');
+  return '<section class="card"><h2>사업주 확인</h2>'+body+btn+'</section>';
+}
+function approveForm(){
+  const r=monthCalc(S.workerId,S.month), w=worker(), old=approvalOf(S.workerId,S.month), fp=fingerprint(S.workerId,S.month);
+  const today=ymd(new Date()), monthOver=addDays(shiftMonth(S.month,1)+'-01',-1)<today;
+  const late=r.entries.filter(e=>e.method!=='live').length, edited=r.entries.filter(e=>(e.history||[]).length).length;
+  const body='<dl class="kv"><dt>근로자</dt><dd>'+esc(w.name)+'</dd><dt>기간</dt><dd>'+monthLabel(S.month)+'</dd><dt>근무</dt><dd>'+r.entries.length+'건 · '+r.days.size+'일 · '+fmtMin(r.worked)+'</dd><dt>세전 급여</dt><dd>'+won(r.gross)+'</dd><dt>기록 방식</dt><dd>실시간 '+(r.entries.length-late)+'건 · 사후 입력 '+late+'건 · 수정된 기록 '+edited+'건</dd><dt>기록 지문</dt><dd class="mono">'+fp+'</dd></dl>'+
+   (!monthOver?'<div class="note warn" style="margin-top:12px">'+monthLabel(S.month)+'이 아직 끝나지 않았습니다. 지금 확인하면 이후 근무가 추가될 때마다 "확인 후 변경됨"으로 표시됩니다.</div>':'')+
+   '<label class="f" style="margin-top:12px"><span>메모 (선택)</span><input name="note" placeholder="예: 근로 내역·결과물 확인함"></label>'+
+   '<label class="chk" style="margin-top:12px"><input type="checkbox" name="ok"> 근로 내역과 업무 내용을 확인했고 사실과 다르지 않습니다.</label>';
+  openModal(monthLabel(S.month)+' 기록 확인',body,'확인 기록',async fd=>{
+    if(fd.get('ok')!=='on') return '확인 문구에 체크해 주세요.';
+    const row={worker_id:S.workerId,month:S.month,fp,entry_count:r.entries.length,worked_min:Math.round(r.worked),gross:r.gross,note:(fd.get('note')||'').trim()};
+    if(await write(()=>sb.from('approvals').insert(row))){closeModal();toast('확인을 기록했습니다')}
+  });
+}
+function pickWorker(){
+  if(!S.workers.find(w=>w.id===S.workerId)){
+    let saved=null; try{saved=localStorage.getItem('wl.worker')}catch{}
+    S.workerId=(S.workers.find(w=>w.id===saved)||S.workers.find(w=>!w.retired)||S.workers[0]||{}).id||null;
+  }
+}
+function renderConn(){
+  const el=document.getElementById('conn');
+  el.textContent=(S.isOwner?'사업주 · ':'근로자 · ')+S.email;
+  const b=document.getElementById('banner');
+  b.innerHTML=S.slow?'<div class="banner">서버에서 기록을 불러오지 못했습니다. 네트워크를 확인한 뒤 새로 고침하세요.</div>':'';
+}
+async function write(fn){
+  if(!sb||!S.canWrite){toast('저장 권한이 없습니다');return false}
+  try{const r=await fn(); if(r&&r.error) throw r.error; await loadAll(); return true}
+  catch(e){toast(errMsg(e));console.warn(e);return false}
+}
+function stamp(){return {at:Date.now(),by:S.uid||null}}
+
+/* ---------- 화면 ---------- */
+function render(){
+  const ws=document.getElementById('workerSel');
+  ws.hidden=S.workers.length<2;
+  ws.innerHTML=S.workers.map(w=>'<option value="'+esc(w.id)+'"'+(w.id===S.workerId?' selected':'')+'>'+esc(w.name)+(w.retired?' (퇴사)':'')+'</option>').join('');
+  const c=S.config;
+  document.getElementById('bizLine').textContent=c.bizName?(c.bizName+(c.ownerName?' · 대표 '+c.ownerName:'')):'재택·비정기 시간제 근로 기록과 급여 근거';
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.view?'true':'false'));
+  const v=document.getElementById('view');
+  if(S.auth!=='in'){renderAuth();return}
+  if(S.role==='worker') ws.hidden=true;
+  if(!S.loaded){v.innerHTML='<div class="empty"><h2>기록을 불러오는 중입니다</h2><p>근로자, 근무 기록, 급여 지급 내역을 저장소에서 가져옵니다.</p></div>';return}
+  if(S.view!=='settings'&&!S.workers.length){v.innerHTML=emptyWorkers();return}
+  v.innerHTML=({record:vRecord,list:vList,pay:vPay,report:vReport,settings:vSettings}[S.view])();
+}
+function emptyWorkers(){
+  return '<div class="empty"><h2>먼저 근로자를 등록하세요</h2><p>이름, 하는 일, 시급을 등록하면 근무 시작·종료를 누르는 것만으로 근로시간과 급여가 계산됩니다.</p>'+
+   (S.isOwner?'<button class="btn pri" data-act="workerNew">근로자 등록</button>':'')+
+   '</div>'+checklistCard();
+}
+function running(){return S.entries.find(e=>e.workerId===S.workerId&&!e.end&&!e.voided)||null}
+function chipsFor(e){
+  const out=[];
+  if(e.voided) out.push('<span class="chip void">무효 처리</span>');
+  if(e.method==='live') out.push('<span class="chip live">실시간</span>');
+  else{const lag=e.createdAt?daysBetween(e.date,ymd(new Date(e.createdAt))):0; out.push('<span class="chip late">사후 입력'+(lag>0?' '+lag+'일 후':'')+'</span>')}
+  if(e.history&&e.history.length) out.push('<span class="chip edit">수정 '+e.history.length+'회</span>');
+  if(e.end&&(+e.breakMin||0)<requiredBreak(e)) out.push('<span class="chip">휴게 확인</span>');
+  const a=e.end&&approvalOf(e.workerId,e.date.slice(0,7));
+  if(a&&lastChange(e)>a.approvedAt) out.push('<span class="chip void">'+((e.createdAt||0)>a.approvedAt?'확인 후 추가':'확인 후 변경')+'</span>');
+  return out.join(' ');
+}
+function opts(list,sel){return list.map(x=>'<option'+(x===sel?' selected':'')+'>'+esc(x)+'</option>').join('')}
+
+function vRecord(){
+  const w=worker(), r=running(), now=Date.now(), today=ymd(new Date());
+  const c=S.config; if(S.sel.place==null) S.sel.place=lastOf('place')||c.places[0]; if(S.sel.cat==null) S.sel.cat=lastOf('category')||c.cats[0];
+  let card='<section class="card clock"><div class="spread"><span class="date">'+esc(today.replace(/-/g,'.'))+' ('+dow(today)+') · '+esc(w.name)+'</span>'+
+   (r?(r.breakStart?'<span class="state brk"><i></i>휴게 중</span>':'<span class="state on"><i></i>근무 중</span>'):'<span class="state"><i></i>근무 전</span>')+'</div>'+
+   '<div class="now" id="clockNow">'+hms(now)+'</div>';
+  if(r){
+    card+='<div class="punch"><div><span>시작</span><b>'+hm(r.start)+'</b></div><div><span>휴게</span><b id="brkNow">'+(+r.breakMin||0)+'분</b></div><div><span>근로시간</span><b id="elapsed">'+fmtElapsed(r)+'</b></div></div>'+
+     '<p class="small muted" style="margin:0 0 12px">'+esc(r.place)+(r.placeDetail?' · '+esc(r.placeDetail):'')+' · '+esc(r.category)+'</p>'+
+     (now-r.start>14*3600000?'<div class="note warn" style="margin-bottom:12px">시작한 지 14시간이 넘었습니다. 종료를 잊었다면 종료한 뒤 근로 내역에서 실제 종료 시각으로 고쳐 주세요(수정 사유가 함께 남습니다).</div>':'')+
+     (S.canWrite?'<div class="row"><button class="btn big" data-act="breakToggle">'+(r.breakStart?'휴게 끝':'휴게 시작')+'</button><button class="btn big pri" data-act="clockOut">근무 종료</button></div>':'')+
+     livePhotos(r);
+  } else {
+    card+='<div class="fgrid" style="margin-bottom:12px">'+
+      '<label class="f"><span>근무 장소</span><select id="selPlace">'+opts(c.places,S.sel.place)+'</select></label>'+
+      '<label class="f"><span>업무 분류</span><select id="selCat">'+opts(c.cats,S.sel.cat)+'</select></label>'+
+      '<label class="f full"><span>장소 상세 (외부 업무는 필수)</span><input id="selPlaceDetail" value="'+esc(S.sel.placeDetail)+'" placeholder="예: ○○은행 ○○지점, ○○구청, 치과기공소, 세무사 사무실"></label></div>'+
+      (S.canWrite?'<div class="row"><button class="btn big pri" data-act="clockIn">근무 시작</button></div>':'')+
+      '<p class="small muted" style="margin:10px 0 0">시작을 누른 시각이 그대로 기록됩니다. 이미 끝난 근무는 <button class="btn ghost" data-act="entryNew">직접 입력</button>으로 남길 수 있고, 사후 입력으로 표시됩니다.</p>';
+  }
+  card+='</section>';
+
+  const wk=weekStart(today), mon=today.slice(0,7), c2=compute(S.workerId);
+  let todayM=0, weekM=0;
+  for(const e of S.entries){if(e.workerId!==S.workerId||e.voided||!e.end) continue; const m=workedMin(e); if(e.date===today) todayM+=m; if(weekStart(e.date)===wk) weekM+=m}
+  if(r){const m=liveMin(r); todayM+=m; weekM+=m}
+  const mc=monthCalc(S.workerId,mon);
+  const pct=Math.min(100,weekM/900*100);
+  const sum='<section class="card"><h2>요약</h2><div class="stats">'+
+    '<div class="stat"><span>오늘</span><b>'+fmtH(todayM)+'</b></div>'+
+    '<div class="stat"><span>이번 주</span><b>'+fmtH(weekM)+'</b><div class="bar" title="주휴수당 기준 15시간"><i style="width:'+pct+'%"></i></div></div>'+
+    '<div class="stat"><span>'+(+mon.slice(5))+'월 세전 예상</span><b>'+num(mc.gross)+'</b></div></div>'+
+    '<p class="small muted" style="margin:10px 0 0">'+(weekM>=900?'이번 주 15시간을 넘어 주휴수당 대상입니다.':'주휴수당은 한 주 15시간 이상일 때 붙습니다. 이번 주 '+fmtMin(Math.max(0,900-weekM))+' 남았습니다.')+' 시급 '+won(rateAt(w,today))+'</p></section>';
+
+  const recent=S.entries.filter(e=>e.workerId===S.workerId&&e.end&&!e.voided).sort((a,b)=>b.start-a.start).slice(0,8);
+  const list='<section class="card"><div class="spread" style="margin-bottom:6px"><h2 style="margin:0">최근 근무</h2>'+(S.canWrite?'<button class="btn ghost" data-act="entryNew">+ 직접 입력</button>':'')+'</div>'+
+    (recent.length?'<div class="elist">'+recent.map(e=>'<button class="eitem" data-act="entryDetail" data-id="'+esc(e.id)+'"><span class="d">'+e.date.slice(5).replace('-','.')+' ('+dow(e.date)+')<br>'+hm(e.start)+'–'+hm(e.end)+'</span><span class="t"><b>'+esc(e.category)+'</b> '+chipsFor(e)+'<p>'+esc(e.tasks)+'</p></span><span class="h">'+fmtH(workedMin(e))+'</span></button>').join('')+'</div>'
+     :'<p class="muted small" style="margin:0">아직 끝난 근무가 없습니다. 위에서 근무 시작을 누르면 첫 기록이 생깁니다.</p>')+'</section>';
+  return '<div class="grid2"><div class="stack">'+card+sum+'</div><div class="stack">'+list+'</div></div>';
+}
+/* ---------- 작업 사진 ---------- */
+function isImg(a){return /^image\//.test(a.type||'')||/\.(jpe?g|png|gif|webp|bmp)$/i.test(a.name||'')}
+function thumbs(list,key){
+  return '<div class="thumbs">'+(list||[]).map((a,i)=>{const u=safeUrl(a.url);const t=a.at?hm(a.at):'';
+    return isImg(a)&&u?'<button type="button" class="thumb" data-act="photoView" data-key="'+esc(key)+'" data-i="'+i+'" aria-label="사진 크게 보기 '+(i+1)+'"><img src="'+esc(u)+'" alt="'+esc(a.note||a.name)+'" loading="lazy">'+(t?'<span>'+t+'</span>':'')+'</button>'
+      :'<button type="button" class="thumb file" data-act="photoView" data-key="'+esc(key)+'" data-i="'+i+'">'+esc(a.name)+'</button>'}).join('')+'</div>';
+}
+function livePhotos(r){
+  const list=r.attachments||[];
+  return '<div class="photos"><div class="spread" style="margin-bottom:10px"><h3>작업 사진 <span class="muted small">'+list.length+'장</span></h3>'+
+   (S.canWrite&&S.assets?'<label class="upl"><input type="file" id="livePhoto" accept="image/*" multiple>'+(S.uploading?'올리는 중… '+S.uploading+'장':'+ 사진 올리기')+'</label>':'')+'</div>'+
+   (S.canWrite&&S.assets?'<label class="f" style="margin-bottom:10px"><span>사진 설명 (선택, 다음에 올리는 사진에 붙음)</span><input id="photoNote" value="'+esc(S.sel.photoNote||'')+'" placeholder="예: 블로그 초안 화면, 정리한 영수증"></label>':'')+
+   (list.length?thumbs(list,'live'):'<p class="small muted" style="margin:0">일하는 중간에 화면이나 결과물을 찍어 올리면 올린 시각과 함께 이 근무에 붙습니다. 원본 사진 그대로 보관됩니다.</p>')+
+   (S.canWrite&&S.assets?'<p class="small muted" style="margin:8px 0 0">PC에서는 화면을 캡처(Win+Shift+S)한 뒤 이 화면에서 <b>Ctrl+V</b>로 바로 붙여 넣을 수 있습니다.</p>':'')+
+   (!S.assets?'<p class="small muted" style="margin:6px 0 0">이 화면에서는 사진을 올릴 수 없습니다.</p>':'')+'</div>';
+}
+async function uploadLive(files){
+  const r=running(); if(!r||!S.assets) return;
+  const note=(S.sel.photoNote||'').trim(), add=[];
+  S.uploading=files.length; render();
+  for(const f of files){
+    if(f.size>20*1024*1024){toast(f.name+': 20MB 이하만 올릴 수 있습니다');S.uploading--;continue}
+    try{const u=await S.assets.upload(f); add.push({id:u.id,url:u.url,name:f.name.slice(0,80),type:f.type||'',at:Date.now(),note})}
+    catch(e){toast(f.name+'을(를) 올리지 못했습니다')}
+    S.uploading=Math.max(0,S.uploading-1);
+  }
+  S.uploading=0;
+  const cur=running();
+  if(add.length&&cur&&await write(()=>sb.rpc('add_attachments',{p_id:cur.id,p_items:cleanAtt(add)}))){S.sel.photoNote='';toast('사진 '+add.length+'장을 올렸습니다')}
+  render();
+}
+function photoList(key){if(key==='form') return S.formAtt; if(key==='live'){const r=running();return r?r.attachments||[]:[]} const e=S.entries.find(x=>x.id===key)||S.payments.find(x=>x.id===key);return e?e.attachments||[]:[]}
+function photoView(key,i){
+  const list=photoList(key), a=list[i]; if(!a) return;
+  const u=safeUrl(a.url);
+  const body='<div class="viewer"><div class="stage">'+(isImg(a)&&u?'<img src="'+esc(u)+'" alt="'+esc(a.note||a.name)+'">':'<p style="color:#fff;padding:20px">미리보기를 할 수 없는 파일입니다.</p>')+'</div>'+
+   '<div class="spread"><div class="small">'+(a.at?'<b class="mono">'+ymd(new Date(a.at))+' '+hms(a.at)+'</b> 올림 · ':'')+esc(a.name)+(a.note?'<br>'+esc(a.note):'')+'</div><span class="small muted">'+(i+1)+' / '+list.length+'</span></div>'+
+   '<div class="row"><button type="button" class="btn" data-act="photoView" data-key="'+esc(key)+'" data-i="'+(i-1)+'"'+(i<=0?' disabled':'')+'>◀ 이전</button><button type="button" class="btn" data-act="photoView" data-key="'+esc(key)+'" data-i="'+(i+1)+'"'+(i>=list.length-1?' disabled':'')+'>다음 ▶</button>'+(u?'<a class="btn ghost" href="'+esc(u)+'" target="_blank" rel="noopener">원본 열기</a>':'')+'</div></div>';
+  if(key==='form'){ // 폼 위에서 열면 폼을 잃지 않도록 별도 층
+    let layer=document.getElementById('viewerLayer'); if(!layer){layer=document.createElement('div');layer.id='viewerLayer';document.body.appendChild(layer)}
+    layer.innerHTML='<div class="modal" data-act="viewerBg" style="z-index:55"><div class="sheet" role="dialog" aria-modal="true" aria-label="사진 미리보기"><div class="hd"><h2>사진 미리보기</h2><button type="button" class="btn ghost" data-act="viewerClose">닫기</button></div>'+body+'</div></div>';
+    return;
+  }
+  openModal('사진 미리보기',body,'',null,key!=='live'?'<button type="button" class="btn" data-act="entryDetail" data-id="'+esc(key)+'">기록으로 돌아가기</button>':'');
+}
+function lastOf(k){const e=S.entries.filter(x=>x.workerId===S.workerId&&x[k]).sort((a,b)=>b.start-a.start)[0];return e?e[k]:null}
+function liveMin(r){const now=Date.now();return Math.max(0,Math.floor((now-r.start)/60000)-(+r.breakMin||0)-(r.breakStart?Math.floor((now-r.breakStart)/60000):0))}
+function fmtElapsed(r){const m=liveMin(r);return Math.floor(m/60)+':'+pad(m%60)}
+function tick(){
+  const n=document.getElementById('clockNow'); if(n) n.textContent=hms(Date.now());
+  const r=running(); const el=document.getElementById('elapsed'); if(el&&r) el.textContent=fmtElapsed(r);
+}
+
+function monthNav(){return '<div class="monthnav"><button class="btn" data-act="monthPrev" aria-label="이전 달">◀</button><b>'+monthLabel(S.month)+'</b><button class="btn" data-act="monthNext" aria-label="다음 달">▶</button></div>'}
+
+function vList(){
+  const w=worker(), c=compute(S.workerId);
+  const es=S.entries.filter(e=>e.workerId===S.workerId&&e.date.slice(0,7)===S.month&&(S.showVoided||!e.voided)).sort((a,b)=>a.start-b.start);
+  let tot=0;
+  const rows=es.map(e=>{const p=c.per[e.id]; const m=e.end?workedMin(e):liveMin(e); if(!e.voided&&e.end) tot+=m;
+    return '<tr class="click'+(e.voided?' voided':'')+'" data-act="entryDetail" data-id="'+esc(e.id)+'"><td class="num">'+e.date.slice(5).replace('-','.')+' ('+dow(e.date)+')</td><td class="n">'+hm(e.start)+'–'+(e.end?hm(e.end):'근무 중')+'</td><td class="n">'+(+e.breakMin||0)+'분</td><td class="n">'+fmtMin(m)+'</td><td class="n">'+(p&&p.ot?fmtMin(p.ot):'')+'</td><td>'+esc(e.place)+(e.placeDetail?'<br><span class="muted small">'+esc(e.placeDetail)+'</span>':'')+'</td><td class="wtask"><b>'+esc(e.category)+'</b><br>'+esc(e.tasks)+'</td><td>'+chipsFor(e)+'</td></tr>'}).join('');
+  return '<section class="card"><div class="spread" style="margin-bottom:12px">'+monthNav()+'<div class="row"><label class="chk"><input type="checkbox" id="showVoided"'+(S.showVoided?' checked':'')+'> 무효 처리 포함</label>'+(S.canWrite?'<button class="btn pri" data-act="entryNew">+ 근무 직접 입력</button>':'')+'</div></div>'+
+   approvalLine()+'<p class="small muted" style="margin:0 0 10px">'+esc(w.name)+' · '+es.filter(e=>!e.voided&&e.end).length+'건 · 합계 '+fmtMin(tot)+'. 행을 누르면 상세·수정 이력을 봅니다. 기록은 지우지 않고 무효 처리로만 뺄 수 있습니다.</p>'+
+   (es.length?'<div class="tablewrap"><table><thead><tr><th>날짜</th><th class="n">시간</th><th class="n">휴게</th><th class="n">근로</th><th class="n">연장</th><th>장소</th><th>업무 내용</th><th>표시</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="3">합계</td><td class="n">'+fmtMin(tot)+'</td><td colspan="4"></td></tr></tfoot></table></div>'
+    :'<div class="empty"><p>'+monthLabel(S.month)+'에는 기록이 없습니다.</p></div>')+'</section>';
+}
+
+function approvalLine(){
+  const st=approvalState(S.workerId,S.month), a=st.a;
+  const txt=!a?'<span class="chip late">사업주 미확인</span>':st.changed?'<span class="chip void">확인 후 변경됨</span> '+st.after.length+'건이 '+ymd(new Date(a.approvedAt))+' 확인 이후 바뀌었습니다':'<span class="chip live">사업주 확인</span> '+ymd(new Date(a.approvedAt))+' '+hm(a.approvedAt);
+  return '<div class="spread small" style="margin:0 0 8px"><span>'+txt+'</span>'+(S.isOwner&&S.canWrite&&(!a||st.changed)?'<button class="btn ghost" data-act="approve">'+(a?'다시 확인':'이 달 확인')+'</button>':'')+'</div>';
+}
+function vPay(){
+  const w=worker(), r=monthCalc(S.workerId,S.month), five=r.five, rates=[...r.rates];
+  const rateTxt=rates.length?rates.map(x=>num(x)).join(' / ')+'원':won(rateAt(w,S.month+'-01'));
+  const minW=+S.config.minWage||0, low=rates.some(x=>x<minW)||(!rates.length&&rateAt(w,S.month+'-01')<minW);
+  const f='<div class="formula">'+
+   '<div><span>기본급 (실근로 '+fmtMin(r.worked)+')</span><b>'+won(r.base)+'</b><p>'+fmtMin(r.worked)+' × 시급 '+rateTxt+'</p></div>'+
+   '<div><span>연장근로 가산 ('+fmtMin(r.ot)+')</span><b>'+won(r.otP)+'</b><p>'+(five?'하루 8시간·주 40시간 초과분 × 시급 × 0.5':'5인 미만 사업장: 가산 없음 (근로시간은 기본급에 포함)')+'</p></div>'+
+   '<div><span>야간근로 가산 ('+fmtMin(r.night)+')</span><b>'+won(r.nP)+'</b><p>'+(five?'22:00~06:00 근로분 × 시급 × 0.5':'5인 미만 사업장: 가산 없음')+'</p></div>'+
+   '<div><span>주휴수당 ('+fmtMin(r.juMin)+')</span><b>'+won(r.juPay)+'</b><p>'+(w.juhyu===false?'이 근로자는 주휴수당 미적용으로 설정됨':'주 15시간 이상인 주마다: min(주 근로시간, 40) ÷ 40 × 8시간 × 시급. 일요일이 속한 달에 넣습니다')+'</p></div>'+
+   '<div class="total"><span><b style="font-family:var(--f-body);font-size:15px;text-align:left">세전 급여 합계</b></span><b>'+won(r.gross)+'</b></div></div>';
+  const wrows=r.weeks.map(W=>'<tr><td class="num">'+W.start.slice(5).replace('-','.')+'–'+W.end.slice(5).replace('-','.')+'</td><td class="n">'+fmtMin(W.worked)+'</td><td class="n">'+(W.ot?fmtMin(W.ot):'')+'</td><td class="n">'+(W.night?fmtMin(W.night):'')+'</td><td>'+(W.juMin?'대상':'<span class="muted">15시간 미만</span>')+'</td><td class="n">'+(W.juMin?won(W.juPay):'')+(W.juMin&&W.month!==S.month?'<br><span class="muted small">'+(+W.month.slice(5))+'월분</span>':'')+'</td></tr>').join('');
+  const pays=S.payments.filter(p=>p.workerId===S.workerId&&p.period===S.month).sort((a,b)=>(a.paidDate||'')<(b.paidDate||'')?-1:1);
+  const live=pays.filter(p=>!p.voided); const paidGross=live.reduce((s,p)=>s+(+p.gross||0),0);
+  const diff=paidGross-r.gross;
+  const prows=pays.map(p=>'<tr class="click'+(p.voided?' voided':'')+'" data-act="payDetail" data-id="'+esc(p.id)+'"><td class="num">'+esc(p.paidDate)+'</td><td class="n">'+won(p.gross)+'</td><td class="n">'+won(dedSum(p.ded))+'</td><td class="n">'+won(p.net)+'</td><td>'+esc(p.method)+'</td><td>'+((p.attachments||[]).length?'<span class="chip live">증빙 '+p.attachments.length+'</span>':'<span class="chip late">증빙 없음</span>')+'</td></tr>').join('');
+  return '<div class="spread" style="margin-bottom:14px">'+monthNav()+'<span class="small muted">'+esc(w.name)+' · '+r.days.size+'일 근무 · '+(five?'상시 5인 이상 기준':'상시 5인 미만 기준')+'</span></div>'+
+   (low?'<div class="banner">이 달 시급이 설정된 최저시급('+won(minW)+')보다 낮습니다. 최저임금 미달은 세무·노무 양쪽에서 문제가 됩니다. 설정에서 시급을 확인하세요.</div>':'')+
+   '<div class="grid2"><div class="stack"><section class="card"><h2>'+monthLabel(S.month)+' 급여 계산</h2>'+f+'</section>'+
+   '<section class="card"><h2>주별 내역</h2><div class="tablewrap"><table><thead><tr><th>주(월–일)</th><th class="n">근로</th><th class="n">연장</th><th class="n">야간</th><th>주휴</th><th class="n">주휴수당</th></tr></thead><tbody>'+(wrows||'<tr><td colspan="6" class="muted">기록 없음</td></tr>')+'</tbody></table></div><p class="small muted" style="margin:10px 0 0">달을 걸친 주는 주 전체로 연장근로를 따지고, 각 근무는 날짜가 속한 달에 넣습니다.</p></section></div>'+
+   '<div class="stack">'+approvalCard()+'<section class="card"><div class="spread" style="margin-bottom:10px"><h2 style="margin:0">지급 기록</h2>'+(S.isOwner?'<button class="btn pri" data-act="payNew">+ 지급 기록</button>':'')+'</div>'+
+   (pays.length?'<div class="tablewrap"><table><thead><tr><th>지급일</th><th class="n">세전</th><th class="n">공제</th><th class="n">실지급</th><th>방법</th><th>증빙</th></tr></thead><tbody>'+prows+'</tbody></table></div>':'<p class="small muted" style="margin:0">'+monthLabel(S.month)+'분 지급 기록이 없습니다. 급여를 이체한 날 금액과 이체확인증을 남겨 두세요.</p>')+
+   '<div class="stats" style="margin-top:12px"><div class="stat"><span>계산 세전</span><b>'+num(r.gross)+'</b></div><div class="stat"><span>지급 세전</span><b>'+num(paidGross)+'</b></div><div class="stat"><span>차이</span><b style="color:'+(Math.abs(diff)<1?'var(--ok)':'var(--warn)')+'">'+(diff>0?'+':'')+num(diff)+'</b></div></div>'+
+   (live.length&&Math.abs(diff)>=1?'<p class="small muted" style="margin:10px 0 0">기록된 근로시간으로 계산한 금액과 지급액이 다릅니다. 차이가 나는 이유(상여, 정산, 이월 등)를 지급 기록 메모에 적어 두세요.</p>':'')+
+   '</section><section class="card"><h2>계산 기준</h2><ul class="small muted" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px"><li>실근로시간 = 종료 − 시작 − 휴게</li><li>법정 휴게: 4시간 근로에 30분, 8시간에 1시간 이상</li><li>최저시급 '+won(minW)+' (설정에서 연도별로 바꿀 수 있음)</li><li>단시간 근로자는 계약한 소정근로시간을 넘는 시간에도 가산이 붙을 수 있습니다. 이 도구는 하루 8시간·주 40시간 기준만 자동 계산합니다.</li><li>4대보험·소득세 공제는 실제 신고한 금액을 지급 기록에 적습니다.</li></ul></section></div></div>';
+}
+function dedSum(d){d=d||{};return ['np','hi','ltc','ei','it','lit'].reduce((s,k)=>s+(+d[k]||0),0)}
+
+function reportBody(wid,month){
+  const w=S.workers.find(x=>x.id===wid), r=monthCalc(wid,month), c=S.config;
+  const all=S.entries.filter(e=>e.workerId===wid&&e.date.slice(0,7)===month&&e.end).sort((a,b)=>a.start-b.start);
+  const late=r.entries.filter(e=>e.method!=='live').length, edited=r.entries.filter(e=>e.history&&e.history.length).length, voided=all.filter(e=>e.voided).length;
+  const pays=S.payments.filter(p=>p.workerId===wid&&p.period===month&&!p.voided);
+  const rows=r.entries.map(e=>'<tr><td>'+e.date.slice(5).replace('-','.')+'('+dow(e.date)+')</td><td>'+hm(e.start)+'</td><td>'+hm(e.end)+'</td><td>'+(+e.breakMin||0)+'분</td><td>'+fmtMin(workedMin(e))+'</td><td>'+esc(e.place)+(e.placeDetail?' / '+esc(e.placeDetail):'')+'</td><td>'+esc(e.category)+': '+esc(e.tasks)+(e.output?'<br>결과물: '+esc(e.output):'')+'</td><td>'+(e.method==='live'?'실시간':'사후')+(e.history&&e.history.length?'·수정':'')+'</td></tr>').join('');
+  return '<h1>근로시간 확인서</h1>'+
+   '<div class="meta"><div>사업장: '+esc(c.bizName||'(미입력)')+'</div><div>사업자등록번호: '+esc(c.bizNo||'')+'</div><div>대표자: '+esc(c.ownerName||'')+'</div><div>소재지: '+esc(c.bizAddr||'')+'</div>'+
+   '<div>근로자: '+esc(w.name)+(w.relation?' ('+esc(w.relation)+')':'')+'</div><div>직무: '+esc(w.job||'')+'</div><div>근로형태: '+esc(w.type||'')+'</div><div>대상 기간: '+monthLabel(month)+' ('+month+'-01 ~ '+addDays(shiftMonth(month,1)+'-01',-1)+')</div></div>'+
+   '<table style="width:100%;border-collapse:collapse"><thead><tr><th>일자</th><th>시작</th><th>종료</th><th>휴게</th><th>근로</th><th>장소</th><th>업무 내용</th><th>기록</th></tr></thead><tbody>'+(rows||'<tr><td colspan="8">근무 기록 없음</td></tr>')+'</tbody>'+
+   '<tfoot><tr><td colspan="4">합계 ('+r.days.size+'일)</td><td>'+fmtMin(r.worked)+'</td><td colspan="3">연장 '+fmtMin(r.ot)+' · 야간 '+fmtMin(r.night)+' · 주휴 '+fmtMin(r.juMin)+'</td></tr></tfoot></table>'+
+   '<h3 style="margin:16px 0 6px">급여 산정</h3><table style="width:100%;border-collapse:collapse"><tbody>'+
+   '<tr><th>기본급</th><td>'+fmtMin(r.worked)+' × 시급 '+[...r.rates].map(num).join('/')+'원</td><td style="text-align:right">'+won(r.base)+'</td></tr>'+
+   '<tr><th>연장 가산</th><td>'+(r.five?fmtMin(r.ot)+' × 시급 × 0.5':'5인 미만 미적용')+'</td><td style="text-align:right">'+won(r.otP)+'</td></tr>'+
+   '<tr><th>야간 가산</th><td>'+(r.five?fmtMin(r.night)+' × 시급 × 0.5':'5인 미만 미적용')+'</td><td style="text-align:right">'+won(r.nP)+'</td></tr>'+
+   '<tr><th>주휴수당</th><td>'+fmtMin(r.juMin)+' × 시급</td><td style="text-align:right">'+won(r.juPay)+'</td></tr>'+
+   '<tr><th>세전 합계</th><td></td><td style="text-align:right"><b>'+won(r.gross)+'</b></td></tr></tbody></table>'+
+   '<h3 style="margin:16px 0 6px">지급 내역</h3><table style="width:100%;border-collapse:collapse"><thead><tr><th>지급일</th><th>세전</th><th>공제</th><th>실지급</th><th>방법</th><th>메모</th></tr></thead><tbody>'+
+   (pays.map(p=>'<tr><td>'+esc(p.paidDate)+'</td><td>'+won(p.gross)+'</td><td>'+won(dedSum(p.ded))+'</td><td>'+won(p.net)+'</td><td>'+esc(p.method)+'</td><td>'+esc(p.memo||'')+'</td></tr>').join('')||'<tr><td colspan="6">지급 기록 없음</td></tr>')+'</tbody></table>'+
+   '<p style="font-size:11px;margin-top:12px">기록 방식: 실시간 '+(r.entries.length-late)+'건, 사후 입력 '+late+'건, 수정 이력 있는 기록 '+edited+'건, 무효 처리 '+voided+'건. 모든 수정·무효 처리는 일시와 사유가 함께 보관됩니다. 작성일: '+ymd(new Date())+'</p>'+
+   (()=>{const st=approvalState(wid,month),a=st.a;return '<p style="font-size:11px;margin-top:6px">사업주 확인: '+(!a?'미확인':ymd(new Date(a.approvedAt))+' '+hm(a.approvedAt)+' 확인 (근무 '+a.count+'건, '+fmtMin(a.worked)+', 세전 '+won(a.gross)+', 기록 지문 '+esc(a.fp)+')'+((a.prev||[]).length?', 이전 확인 '+a.prev.length+'회':'')+(st.changed?' — 확인 이후 '+st.after.length+'건 변경됨, 현재 지문 '+fingerprint(wid,month):''))+'</p>'})()+
+   '<p style="font-size:12px;margin-top:14px">위 기재 내용이 사실과 다름없음을 확인합니다.</p>'+
+   '<div class="sign"><div>근로자 '+esc(w.name)+' (서명)</div><div>사업주 '+esc(c.ownerName||'')+' (인)</div></div>';
+}
+function vReport(){
+  return '<div class="spread" style="margin-bottom:14px">'+monthNav()+'<div class="row"><button class="btn pri" data-act="dlReport">확인서 저장 (HTML)</button><button class="btn" data-act="dlCsv">근무 내역 CSV</button><button class="btn" data-act="dlBackup">전체 백업 (JSON)</button></div></div>'+
+   '<div class="grid2"><div class="stack" style="min-width:0"><div class="doc">'+reportBody(S.workerId,S.month)+'</div><p class="small muted" style="margin:0">저장한 HTML 파일을 브라우저로 열어 인쇄하면 A4 확인서가 됩니다. 매달 출력해 근로자와 사업주가 서명해 두면 좋습니다.</p></div>'+
+   '<div class="stack">'+checklistCard()+'</div></div>';
+}
+function checklistCard(){
+  return '<section class="card"><h2>가족 직원 인건비 증빙 체크리스트</h2><ul class="check">'+
+   '<li><span><b>근로계약서</b>업무 내용, 근무 장소(재택 포함), 시급, 지급일을 적은 계약서를 서명해 보관</span></li>'+
+   '<li><span><b>그때그때 남긴 근무 기록</b>근무 시작·종료를 실시간으로 누른 기록이 사후 입력보다 신뢰도가 높습니다</span></li>'+
+   '<li><span><b>일한 결과물</b>작성한 글 주소, 정리한 파일, 보낸 메일 등을 결과물 칸이나 첨부로 연결</span></li>'+
+   '<li><span><b>계좌 이체</b>급여는 근로자 본인 명의 계좌로 이체하고 이체확인증을 지급 기록에 첨부. 현금 지급은 피하세요</span></li>'+
+   '<li><span><b>원천징수·지급명세서 신고</b>매달 원천세 신고와 간이·지급명세서 제출 내역을 세무사에게서 받아 보관</span></li>'+
+   '<li><span><b>급여 수준</b>같은 일을 하는 남에게 줄 금액과 비슷해야 합니다. 시간 대비 과도한 급여는 부인될 수 있습니다</span></li>'+
+   '<li><span><b>4대보험</b>사업주와 동거하는 친족은 고용·산재보험 적용이 제한될 수 있으니 세무사·노무사와 확인</span></li>'+
+   '</ul><p class="small muted" style="margin:12px 0 0">이 기록부는 실제로 한 일을 남기는 도구입니다. 하지 않은 근무를 만들어 넣으면 오히려 불리해집니다.</p></section>';
+}
+
+function vSettings(){
+  const c=S.config;
+  const ws=S.workers.map(w=>'<tr class="click" data-act="workerEdit" data-id="'+esc(w.id)+'"><td><b>'+esc(w.name)+'</b>'+(w.retired?' <span class="chip">퇴사</span>':'')+'<br><span class="muted small">'+esc(w.relation||'')+' '+esc(w.job||'')+'</span></td><td>'+esc(w.type||'')+'</td><td class="n">'+won(rateAt(w,ymd(new Date())))+'</td><td class="n">'+(w.weeklyHours?w.weeklyHours+'h':'-')+'</td><td>'+(w.juhyu===false?'미적용':'적용')+'</td></tr>').join('');
+  return '<div class="grid2"><div class="stack"><section class="card"><div class="spread" style="margin-bottom:10px"><h2 style="margin:0">근로자</h2>'+(S.isOwner?'<button class="btn pri" data-act="workerNew">+ 근로자</button>':'')+'</div>'+
+   (ws?'<div class="tablewrap"><table><thead><tr><th>이름</th><th>형태</th><th class="n">현재 시급</th><th class="n">주 소정</th><th>주휴</th></tr></thead><tbody>'+ws+'</tbody></table></div>':'<p class="muted small" style="margin:0">등록된 근로자가 없습니다.</p>')+'</section>'+
+   '<section class="card"><div class="spread" style="margin-bottom:10px"><h2 style="margin:0">사업장·계산 기준</h2>'+(S.isOwner?'<button class="btn" data-act="configEdit">수정</button>':'')+'</div><dl class="kv">'+
+   '<dt>상호</dt><dd>'+esc(c.bizName||'-')+'</dd><dt>대표자</dt><dd>'+esc(c.ownerName||'-')+'</dd><dt>사업자번호</dt><dd>'+esc(c.bizNo||'-')+'</dd><dt>소재지</dt><dd>'+esc(c.bizAddr||'-')+'</dd>'+
+   '<dt>상시 근로자</dt><dd>'+(c.fiveOrMore?'5인 이상 (연장·야간 가산 적용)':'5인 미만 (가산 미적용)')+'</dd><dt>최저시급</dt><dd>'+won(c.minWage)+'</dd>'+
+   '<dt>근무 장소</dt><dd>'+esc(c.places.join(', '))+'</dd><dt>업무 분류</dt><dd>'+esc(c.cats.join(', '))+'</dd></dl></section></div>'+
+   '<div class="stack"><section class="card"><h2>함께 쓰기</h2><p class="small" style="margin:0 0 8px">근로자가 자기 휴대폰에서 직접 시작·종료를 누르게 하려면, 근로자 정보에 <b>로그인 이메일</b>을 적어 두고 근로자가 그 이메일로 가입하게 하세요. 누가 기록·수정했는지 계정 기준으로 남습니다.</p><p class="small muted" style="margin:0">기록은 사업주 소유의 Supabase 데이터베이스에 보관되고, 삭제가 막혀 있습니다. 시작·종료·입력·수정 시각은 서버 시각입니다. 분기마다 전체 백업을 저장해 별도로 보관하세요.</p></section>'+checklistCard()+'</div></div>';
+}
+
+/* ---------- 모달 ---------- */
+let modalSubmit=null;
+function openModal(title,body,submitLabel,onSubmit,extraFoot){
+  modalSubmit=onSubmit;
+  document.getElementById('modalRoot').innerHTML='<div class="modal" data-act="modalBg"><form class="sheet" id="mform" novalidate role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="hd"><h2>'+esc(title)+'</h2><button type="button" class="btn ghost" data-act="closeModal" aria-label="닫기">닫기</button></div>'+body+'<div class="err" id="merr"></div><div class="ft">'+(extraFoot||'')+(onSubmit?'<button type="button" class="btn" data-act="closeModal">취소</button><button type="submit" class="btn pri">'+esc(submitLabel)+'</button>':'')+'</div></form></div>';
+  const f=document.getElementById('mform'); const first=f.querySelector('input,select,textarea'); if(first) first.focus();
+}
+function closeModal(){document.getElementById('modalRoot').innerHTML='';modalSubmit=null;S.formAtt=[]}
+function attField(){return '<div class="full"><span class="small muted">증빙 첨부 (사진·캡처·PDF) · 캡처는 Ctrl+V로 붙여넣기</span><div class="atts" id="attList" style="margin:6px 0">'+attChips(true)+'</div>'+(S.assets?'<input type="file" id="attFile" accept="image/*,application/pdf" class="small" multiple>':'<p class="small muted" style="margin:0">이 화면에서는 첨부를 올릴 수 없습니다.</p>')+'</div>'}
+function attChips(rm){return (S.formAtt.some(isImg)?thumbs(S.formAtt,'form'):'')+S.formAtt.map((a,i)=>'<span class="chip">'+(safeUrl(a.url)?'<a href="'+esc(safeUrl(a.url))+'" target="_blank" rel="noopener">'+esc(a.name)+'</a>':esc(a.name))+(rm?' <button type="button" class="btn ghost" style="min-height:0;padding:0 4px" data-act="attRm" data-i="'+i+'" aria-label="첨부 빼기">×</button>':'')+'</span>').join('')}
+function attView(list,key){return (list||[]).length?thumbs(list,key):'<span class="muted">없음</span>'}
+
+function entryForm(e){
+  const c=S.config, today=ymd(new Date()); S.formAtt=clone(e&&e.attachments||[]);
+  const d=e?e.date:today;
+  const body='<div class="fgrid">'+
+   '<label class="f"><span>날짜 <b>*</b></span><input type="date" name="date" value="'+esc(d)+'" max="'+today+'" required></label>'+
+   '<label class="f"><span>시작 <b>*</b></span><input type="time" name="start" value="'+(e?hm(e.start):'')+'" required></label>'+
+   '<label class="f"><span>종료 <b>*</b></span><input type="time" name="end" value="'+(e&&e.end?hm(e.end):'')+'" required></label>'+
+   '<label class="f"><span>휴게(분)</span><input type="number" name="breakMin" min="0" step="5" value="'+(e?(+e.breakMin||0):0)+'"></label>'+
+   '<label class="f"><span>근무 장소</span><select name="place">'+opts(withCur(c.places,e&&e.place),e?e.place:S.sel.place)+'</select></label>'+
+   '<label class="f"><span>업무 분류</span><select name="category">'+opts(withCur(c.cats,e&&e.category),e?e.category:S.sel.cat)+'</select></label>'+
+   '<label class="f full"><span>장소 상세 (외부 업무는 필수)</span><input name="placeDetail" value="'+esc(e?e.placeDetail:'')+'" placeholder="예: ○○은행 ○○지점, ○○구청, 치과기공소"></label>'+
+   '<label class="f full"><span>한 일 <b>*</b></span><textarea name="tasks" placeholder="예: 임플란트 안내 블로그 글 2편 작성, 예약 문의 메시지 12건 답변">'+esc(e?e.tasks:'')+'</textarea></label>'+
+   '<label class="f full"><span>결과물 (주소·파일명 등)</span><input name="output" value="'+esc(e?e.output:'')+'" placeholder="예: blog.naver.com/… 글 주소, 11월 장부.xlsx"></label>'+
+   attField()+
+   '<label class="f full"><span>'+(e?'수정 사유':'사후 입력 사유')+' <b>'+(e?'*':'(지난 날짜면 필수)')+'</b></span><input name="reason" placeholder="'+(e?'예: 종료 버튼을 늦게 눌러 실제 종료 시각으로 정정':'예: 휴대폰을 두고 나가 시작 버튼을 못 누름')+'"></label>'+
+   '</div>'+(e&&approvalOf(e.workerId,e.date.slice(0,7))?'<div class="note warn" style="margin-top:10px">이 달 기록은 사업주가 이미 확인했습니다. 고치면 "확인 후 변경"으로 표시되고, 사업주가 다시 확인해야 합니다.</div>':'')+'<p class="small muted" style="margin:10px 0 0">종료가 시작보다 이르면 다음 날 새벽에 끝난 것으로 계산합니다.'+(e?' 수정 전 값과 사유가 이력에 남습니다.':' 이 기록에는 사후 입력 표시와 입력 일시가 남습니다.')+'</p>';
+  openModal(e?'근무 기록 수정':'근무 직접 입력',body,e?'수정 저장':'기록 저장',fd=>saveEntry(fd,e));
+}
+function withCur(list,cur){return cur&&!list.includes(cur)?list.concat([cur]):list}
+function overlaps(start,end,skipId){
+  return S.entries.find(x=>x.workerId===S.workerId&&!x.voided&&x.id!==skipId&&x.start<end&&(x.end||Date.now())>start);
+}
+async function saveEntry(fd,e){
+  const date=fd.get('date'),st=fd.get('start'),en=fd.get('end'),today=ymd(new Date());
+  if(!date||!st||!en) return '날짜와 시작·종료 시각을 모두 입력하세요.';
+  if(date>today) return '앞으로의 날짜는 입력할 수 없습니다. 실제로 한 근무만 기록합니다.';
+  let start=parseLocal(date,st), end=parseLocal(date,en); if(end<=start) end+=86400000;
+  if(end>Date.now()) return '종료 시각이 아직 오지 않았습니다. 진행 중인 근무는 오늘 기록 화면에서 시작·종료를 누르세요.';
+  if(end-start>16*3600000) return '한 번의 근무가 16시간을 넘습니다. 시각을 다시 확인하세요.';
+  const breakMin=Math.max(0,Math.round(+fd.get('breakMin')||0));
+  if(breakMin>=(end-start)/60000) return '휴게 시간이 근무 시간보다 깁니다.';
+  const tasks=(fd.get('tasks')||'').trim(); if(!tasks) return '한 일을 적어 주세요. 세무 증빙에서 가장 중요한 항목입니다.';
+  const reason=(fd.get('reason')||'').trim();
+  const ov=overlaps(start,end,e&&e.id); if(ov) return ov.date+' '+hm(ov.start)+' 시작 기록과 시간이 겹칩니다.';
+  if(/외부/.test(fd.get('place')||'')&&!(fd.get('placeDetail')||'').trim()) return '외부 업무는 어디서 일했는지 장소 상세를 적어 주세요.';
+  const data={date,start,end,breakMin,place:fd.get('place'),placeDetail:(fd.get('placeDetail')||'').trim(),category:fd.get('category'),tasks,output:(fd.get('output')||'').trim(),attachments:S.formAtt};
+  if(e){
+    if(!reason) return '수정 사유를 적어 주세요. 사유가 함께 남아야 수정 기록이 신뢰를 얻습니다.';
+    const ch=diffEntry(e,data); if(!ch.length) return '바뀐 내용이 없습니다.';
+    const ok=await write(()=>sb.from('entries').update({...entryRow(data),edit_reason:reason}).eq('id',e.id));
+    if(ok){closeModal();toast('수정했습니다')}
+  } else {
+    const lag=daysBetween(date,today);
+    if(lag>0&&!reason) return '지난 날짜의 근무입니다. 사후 입력 사유를 적어 주세요.';
+    const ok=await write(()=>sb.from('entries').insert({...entryRow(data),worker_id:S.workerId,method:'manual',late_reason:reason}));
+    if(ok){closeModal();S.month=date.slice(0,7);toast('기록했습니다');render()}
+  }
+}
+function diffEntry(a,b){
+  const L={date:'날짜',start:'시작',end:'종료',breakMin:'휴게',place:'장소',placeDetail:'장소 상세',category:'업무 분류',tasks:'한 일',output:'결과물'};
+  const f=(k,v)=>k==='start'||k==='end'?(v?ymd(new Date(v)).slice(5)+' '+hm(v):'-'):k==='breakMin'?(+v||0)+'분':String(v??'');
+  const out=[];
+  for(const k in L){ if(String(a[k]??'')!==String(b[k]??'')) out.push(L[k]+': '+f(k,a[k])+' → '+f(k,b[k])) }
+  if(JSON.stringify(a.attachments||[])!==JSON.stringify(b.attachments||[])) out.push('첨부: '+(a.attachments||[]).length+'개 → '+(b.attachments||[]).length+'개');
+  return out;
+}
+function entryDetail(id){
+  const e=S.entries.find(x=>x.id===id); if(!e) return;
+  const p=e.end?compute(e.workerId).per[e.id]:null;
+  const hist=(e.history||[]).map(h=>'<div><b>'+ymd(new Date(h.at))+' '+hm(h.at)+'</b> · '+esc(nameOf(h.by))+'<br>사유: '+esc(h.reason)+'<br>'+h.changes.map(esc).join('<br>')+'</div>').join('');
+  const body='<div class="row" style="margin-bottom:12px">'+chipsFor(e)+'</div><dl class="kv">'+
+   '<dt>날짜</dt><dd>'+e.date+' ('+dow(e.date)+')</dd><dt>시간</dt><dd class="num">'+hm(e.start)+' – '+(e.end?hm(e.end):'근무 중')+' · 휴게 '+(+e.breakMin||0)+'분</dd>'+
+   (p?'<dt>근로시간</dt><dd>'+fmtMin(p.m)+(p.ot?' (연장 '+fmtMin(p.ot)+')':'')+(p.night?' (야간 '+fmtMin(p.night)+')':'')+'</dd><dt>이 근무 급여</dt><dd>'+won(p.base+p.otP+p.nP)+' <span class="muted small">('+fmtMin(p.m)+' × '+won(p.rate)+(p.otP+p.nP?' + 가산 '+won(p.otP+p.nP):'')+')</span></dd>':'')+
+   '<dt>장소</dt><dd>'+esc(e.place)+(e.placeDetail?' · '+esc(e.placeDetail):'')+'</dd><dt>업무 분류</dt><dd>'+esc(e.category)+'</dd><dt>한 일</dt><dd>'+esc(e.tasks||'-')+'</dd><dt>결과물</dt><dd>'+esc(e.output||'-')+'</dd><dt>첨부</dt><dd>'+attView(e.attachments,e.id)+'</dd>'+
+   '<dt>기록 방식</dt><dd>'+(e.method==='live'?'실시간 (시작·종료 버튼)':'사후 입력 · '+(e.createdAt?ymd(new Date(e.createdAt))+' '+hm(e.createdAt):'')+(e.lateReason?'<br>사유: '+esc(e.lateReason):''))+'</dd><dt>기록한 사람</dt><dd>'+esc(nameOf(e.createdBy))+'</dd>'+
+   (e.voided?'<dt>무효 처리</dt><dd>'+esc(e.voidReason||'')+' ('+(e.voidedAt?ymd(new Date(e.voidedAt)):'')+')</dd>':'')+
+   '</dl>'+(hist?'<h3 style="margin:16px 0 8px">수정 이력</h3><div class="hist">'+hist+'</div>':'');
+  const foot=S.canWrite&&e.end?(e.voided?'<button type="button" class="btn" data-act="entryRestore" data-id="'+esc(e.id)+'">무효 취소</button>':'<button type="button" class="btn danger" data-act="entryVoid" data-id="'+esc(e.id)+'">무효 처리</button><button type="button" class="btn pri" data-act="entryEdit" data-id="'+esc(e.id)+'">수정</button>'):'';
+  openModal('근무 상세',body,'',null,foot);
+}
+function nameOf(id){if(!id) return '알 수 없음'; if(id===S.uid) return '나 ('+S.email+')'; return S.names[id]||'다른 사용자'}
+function voidForm(id){
+  openModal('기록 무효 처리','<p class="small" style="margin:0 0 10px">기록은 지워지지 않고 취소선과 사유가 남은 채 급여 계산에서만 빠집니다.</p><label class="f"><span>사유 <b>*</b></span><input name="reason" placeholder="예: 같은 근무를 두 번 입력함"></label>','무효 처리',async fd=>{
+    const reason=(fd.get('reason')||'').trim(); if(!reason) return '사유를 적어 주세요.';
+    if(await write(()=>sb.from('entries').update({voided:true,void_reason:reason,edit_reason:reason}).eq('id',id))){closeModal();toast('무효 처리했습니다')}
+  });
+}
+
+/* 실시간 시작·휴게·종료 */
+async function clockIn(){
+  if(running()) return toast('이미 근무 중입니다');
+  const now=Date.now();
+  if(overlaps(now,now+60000)) return toast('지금 시각과 겹치는 기록이 있습니다');
+  const s=S.sel;
+  if(/외부/.test(s.place||'')&&!s.placeDetail.trim()){toast('외부 업무는 어디서 일하는지 장소 상세를 적어 주세요');const i=document.getElementById('selPlaceDetail');if(i)i.focus();return}
+  if(await write(()=>sb.rpc('clock_in',{p_worker:S.workerId,p_place:s.place,p_place_detail:s.placeDetail.trim(),p_category:s.cat}))){
+    const r=running(); toast((r?hm(r.start):hm(now))+' 근무 시작을 기록했습니다 (서버 시각)');
+  }
+}
+async function breakToggle(){
+  const r=running(); if(!r) return; const was=!!r.breakStart;
+  if(await write(()=>sb.rpc('toggle_break',{p_id:r.id}))){const n=running(); toast(was?'휴게를 마쳤습니다 · 누적 '+((n&&n.breakMin)||0)+'분':'휴게 시작')}
+}
+function clockOutForm(){
+  const r=running(); if(!r) return; const end=Date.now(); S.formAtt=clone(r.attachments||[]);
+  const brk=(+r.breakMin||0)+(r.breakStart?Math.floor((end-r.breakStart)/60000):0);
+  const m=Math.max(0,Math.floor((end-r.start)/60000)-brk);
+  const need=m>=480?60:m>=240?30:0;
+  const body='<div class="punch"><div><span>시작</span><b>'+hm(r.start)+'</b></div><div><span>종료</span><b>'+hm(end)+'</b></div><div><span>근로</span><b>'+Math.floor(m/60)+':'+pad(m%60)+'</b></div></div>'+
+   '<div class="fgrid"><label class="f"><span>휴게(분)</span><input type="number" name="breakMin" min="0" step="5" value="'+brk+'"></label>'+
+   '<label class="f"><span>업무 분류</span><select name="category">'+opts(withCur(S.config.cats,r.category),r.category)+'</select></label>'+
+   '<label class="f full"><span>오늘 한 일 <b>*</b></span><textarea name="tasks" placeholder="예: 사랑니 발치 안내 블로그 글 작성(1편), 11월 영수증 정리">'+esc(r.tasks||'')+'</textarea></label>'+
+   '<label class="f full"><span>결과물 (주소·파일명 등)</span><input name="output" value="'+esc(r.output||'')+'"></label>'+attField()+'</div>'+
+   (brk<need?'<div class="note warn" style="margin-top:10px">근로 '+fmtMin(m)+'에는 법정 휴게 '+need+'분 이상이 필요합니다. 실제로 쉰 시간이 있다면 휴게에 적어 주세요.</div>':'');
+  openModal('근무 종료',body+'<p class="small muted" style="margin:10px 0 0">종료 시각은 저장 버튼을 누르는 순간의 서버 시각으로 기록됩니다.</p>','지금 종료 기록',async fd=>{
+    const tasks=(fd.get('tasks')||'').trim(); if(!tasks) return '오늘 한 일을 적어 주세요.';
+    const b=Math.max(0,Math.round(+fd.get('breakMin')||0)); if(b>=(Date.now()-r.start)/60000) return '휴게 시간이 근무 시간보다 깁니다.';
+    let endAt=null;
+    if(await write(async()=>{const res=await sb.rpc('clock_out',{p_id:r.id,p_break:b,p_tasks:tasks,p_output:(fd.get('output')||'').trim(),p_category:fd.get('category'),p_attachments:cleanAtt(S.formAtt)}); endAt=res.data; return res})){closeModal();toast((endAt?hm(Date.parse(endAt)):'')+' 근무 종료를 기록했습니다 (서버 시각)')}
+  });
+}
+
+/* 근로자 */
+function workerForm(w){
+  const today=ymd(new Date());
+  const hist=w?(w.wages||[]).slice().sort((a,b)=>a.from<b.from?-1:1).map(x=>'<tr><td class="num">'+esc(x.from)+'부터</td><td class="n">'+won(x.rate)+'</td></tr>').join(''):'';
+  const body='<div class="fgrid">'+
+   '<label class="f"><span>이름 <b>*</b></span><input name="name" value="'+esc(w?w.name:'')+'"></label>'+
+   '<label class="f"><span>관계</span><input name="relation" value="'+esc(w?w.relation:'')+'" placeholder="예: 배우자"></label>'+
+   '<label class="f"><span>직무</span><input name="job" value="'+esc(w?w.job:'')+'" placeholder="예: 홍보·사무 보조"></label>'+
+   '<div class="f full"><span class="small muted">근로형태 (해당하는 것 모두)</span><div class="row" style="gap:16px;margin-top:4px">'+
+     '<label class="chk"><input type="checkbox" name="type_home"'+(!w||/재택/.test(w.type||'')?' checked':'')+'> 재택</label>'+
+     '<label class="chk"><input type="checkbox" name="type_irr"'+(!w||/시간제/.test(w.type||'')?' checked':'')+'> 비정기 시간제 출근</label></div></div>'+
+   '<label class="f"><span>입사일</span><input type="date" name="hireDate" value="'+esc(w?w.hireDate:'')+'"></label>'+
+   '<label class="f"><span>주 소정근로시간</span><input type="number" name="weeklyHours" min="0" max="52" value="'+esc(w?w.weeklyHours:'')+'" placeholder="계약서 기준"></label>'+
+   (w?'<div class="full"><span class="small muted">시급 이력</span><div class="tablewrap" style="margin-top:6px"><table><tbody>'+hist+'</tbody></table></div></div>'+
+     '<label class="f"><span>새 시급 (바뀔 때만)</span><input type="number" name="rate" min="0" step="10" placeholder="원"></label><label class="f"><span>적용 시작일</span><input type="date" name="from" value="'+today+'"></label>'
+    :'<label class="f"><span>시급 <b>*</b></span><input type="number" name="rate" min="0" step="10" value="'+(S.config.minWage||'')+'"></label><label class="f"><span>적용 시작일</span><input type="date" name="from" value="'+today.slice(0,8)+'01"></label>')+
+   '<label class="chk full"><input type="checkbox" name="juhyu"'+(!w||w.juhyu!==false?' checked':'')+'> 주 15시간 이상인 주에 주휴수당 계산</label>'+
+   '<label class="f full"><span>로그인 이메일 (근로자가 직접 기록할 때)</span><input type="email" name="loginEmail" value="'+esc(w?w.loginEmail:'')+'" placeholder="근로자가 가입할 이메일"></label>'+
+   (w?'<label class="chk full"><input type="checkbox" name="retired"'+(w.retired?' checked':'')+'> 퇴사 (목록에서 뒤로, 기록은 유지)</label>':'')+
+   '</div><p class="small muted" style="margin:10px 0 0">시급이 바뀌면 이전 시급을 고치지 말고 새 시급과 적용 시작일을 추가하세요. 지난 달 급여는 그때 시급으로 계산됩니다.</p>';
+  openModal(w?'근로자 정보':'근로자 등록',body,'저장',async fd=>{
+    const name=(fd.get('name')||'').trim(); if(!name) return '이름을 입력하세요.';
+    const rate=Math.round(+fd.get('rate')||0), from=fd.get('from');
+    const wages=clone(w&&w.wages||[]);
+    if(rate){ if(!from) return '시급 적용 시작일을 입력하세요.'; const i=wages.findIndex(x=>x.from===from); if(i>=0) wages[i].rate=rate; else wages.push({from,rate}) }
+    if(!wages.length) return '시급을 입력하세요.';
+    const types=[fd.get('type_home')==='on'?'재택':null,fd.get('type_irr')==='on'?'비정기 시간제 출근':null].filter(Boolean);
+    if(!types.length) return '근로형태를 하나 이상 고르세요.';
+    const loginEmail=(fd.get('loginEmail')||'').trim().toLowerCase();
+    if(loginEmail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(loginEmail)) return '로그인 이메일 형식을 확인하세요.';
+    if(loginEmail&&loginEmail===S.email.toLowerCase()) return '사업주 이메일과 다른 근로자 본인의 이메일을 적어 주세요.';
+    const row={name,relation:(fd.get('relation')||'').trim(),job:(fd.get('job')||'').trim(),type:types.join(', '),hire_date:fd.get('hireDate')||null,weekly_hours:fd.get('weeklyHours')?+fd.get('weeklyHours'):null,juhyu:fd.get('juhyu')==='on',retired:fd.get('retired')==='on',wages,login_email:loginEmail};
+    const id=w?w.id:crypto.randomUUID();
+    if(await write(async()=>{
+      const r=w?await sb.from('workers').update(row).eq('id',id):await sb.from('workers').insert({...row,id});
+      if(r.error) return r;
+      if(loginEmail) return sb.from('invites').upsert({email:loginEmail,worker_id:id});
+      return r;
+    })){
+      closeModal(); if(!w){S.workerId=id;try{localStorage.setItem('wl.worker',id)}catch{}} toast('저장했습니다'); render();
+    }
+  });
+}
+function configForm(){
+  const c=S.config;
+  const body='<div class="fgrid">'+
+   '<label class="f"><span>상호</span><input name="bizName" value="'+esc(c.bizName)+'"></label>'+
+   '<label class="f"><span>대표자</span><input name="ownerName" value="'+esc(c.ownerName)+'"></label>'+
+   '<label class="f"><span>사업자등록번호</span><input name="bizNo" value="'+esc(c.bizNo)+'" placeholder="000-00-00000"></label>'+
+   '<label class="f"><span>최저시급(원)</span><input type="number" name="minWage" value="'+esc(c.minWage)+'"></label>'+
+   '<label class="f full"><span>소재지</span><input name="bizAddr" value="'+esc(c.bizAddr)+'"></label>'+
+   '<label class="chk full"><input type="checkbox" name="fiveOrMore"'+(c.fiveOrMore?' checked':'')+'> 상시 근로자 5인 이상 (연장·야간 50% 가산 적용)</label>'+
+   '<label class="f full"><span>근무 장소 (쉼표로 구분)</span><input name="places" value="'+esc(c.places.join(', '))+'"></label>'+
+   '<label class="f full"><span>업무 분류 (쉼표로 구분)</span><textarea name="cats">'+esc(c.cats.join(', '))+'</textarea></label></div>';
+  openModal('사업장·계산 기준',body,'저장',async fd=>{
+    const split=s=>(s||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const places=split(fd.get('places')),cats=split(fd.get('cats')); if(!places.length||!cats.length) return '장소와 업무 분류를 하나 이상 적어 주세요.';
+    const data={bizName:(fd.get('bizName')||'').trim(),ownerName:(fd.get('ownerName')||'').trim(),bizNo:(fd.get('bizNo')||'').trim(),bizAddr:(fd.get('bizAddr')||'').trim(),minWage:Math.round(+fd.get('minWage')||0),fiveOrMore:fd.get('fiveOrMore')==='on',places,cats};
+    if(await write(()=>sb.from('config').upsert({id:1,data}))){closeModal();S.sel.place=null;S.sel.cat=null;toast('저장했습니다')}
+  });
+}
+
+/* 지급 기록 */
+const DED=[['np','국민연금'],['hi','건강보험'],['ltc','장기요양'],['ei','고용보험'],['it','소득세'],['lit','지방소득세']];
+function payForm(p){
+  const r=monthCalc(S.workerId,S.month); S.formAtt=clone(p&&p.attachments||[]);
+  const d=p&&p.ded||{};
+  const body='<div class="fgrid">'+
+   '<label class="f"><span>귀속 월</span><input type="month" name="period" value="'+esc(p?p.period:S.month)+'"></label>'+
+   '<label class="f"><span>지급일 <b>*</b></span><input type="date" name="paidDate" value="'+esc(p?p.paidDate:ymd(new Date()))+'"></label>'+
+   '<label class="f"><span>세전 지급액 <b>*</b></span><input type="number" name="gross" value="'+(p?p.gross:r.gross)+'"></label>'+
+   '<label class="f"><span>지급 방법</span><select name="method">'+opts(['계좌이체','현금','기타'],p?p.method:'계좌이체')+'</select></label>'+
+   DED.map(([k,l])=>'<label class="f"><span>'+l+'</span><input type="number" name="d_'+k+'" min="0" value="'+(+d[k]||0)+'"></label>').join('')+
+   '<div class="full note">실지급액: <b class="num" id="netOut">'+won((p?p.gross:r.gross)-dedSum(d))+'</b> · 근로시간 기준 계산액 '+won(r.gross)+'</div>'+
+   '<label class="f full"><span>메모</span><input name="memo" value="'+esc(p?p.memo:'')+'" placeholder="예: 근로자 본인 명의 ○○은행 계좌 이체"></label>'+attField()+
+   (p?'<label class="f full"><span>수정 사유 <b>*</b></span><input name="reason"></label>':'')+
+   '</div><p class="small muted" style="margin:10px 0 0">공제액은 세무사가 보내 준 급여대장이나 원천세 신고 금액을 그대로 적으세요. 이체확인증을 첨부해 두면 가장 확실한 지급 근거가 됩니다.</p>';
+  openModal(p?'지급 기록 수정':'급여 지급 기록',body,'저장',async fd=>{
+    const paidDate=fd.get('paidDate'),gross=Math.round(+fd.get('gross')||0),period=fd.get('period')||S.month;
+    if(!paidDate) return '지급일을 입력하세요.'; if(!gross) return '세전 지급액을 입력하세요.';
+    const ded={}; DED.forEach(([k])=>ded[k]=Math.round(+fd.get('d_'+k)||0));
+    const data={workerId:S.workerId,period,paidDate,gross,ded,net:gross-dedSum(ded),method:fd.get('method'),memo:(fd.get('memo')||'').trim(),attachments:S.formAtt,calcGross:monthCalc(S.workerId,period).gross};
+    if(p){const reason=(fd.get('reason')||'').trim(); if(!reason) return '수정 사유를 적어 주세요.';
+      const row=payRow(data); delete row.worker_id;
+      if(await write(()=>sb.from('payments').update({...row,edit_reason:reason}).eq('id',p.id))){closeModal();toast('수정했습니다')}}
+    else if(await write(()=>sb.from('payments').insert(payRow(data)))){closeModal();toast('지급 기록을 남겼습니다')}
+  });
+}
+function payDetail(id){
+  const p=S.payments.find(x=>x.id===id); if(!p) return;
+  const hist=(p.history||[]).map(h=>'<div><b>'+ymd(new Date(h.at))+' '+hm(h.at)+'</b> · '+esc(nameOf(h.by))+'<br>사유: '+esc(h.reason)+'<br>'+h.changes.map(esc).join('<br>')+'</div>').join('');
+  const body='<dl class="kv"><dt>귀속 월</dt><dd>'+monthLabel(p.period)+'</dd><dt>지급일</dt><dd>'+esc(p.paidDate)+'</dd><dt>세전</dt><dd>'+won(p.gross)+' <span class="muted small">(기록 당시 계산액 '+won(p.calcGross)+')</span></dd>'+
+   DED.map(([k,l])=>'<dt>'+l+'</dt><dd>'+won(p.ded&&p.ded[k])+'</dd>').join('')+'<dt>실지급</dt><dd><b>'+won(p.net)+'</b></dd><dt>방법</dt><dd>'+esc(p.method)+'</dd><dt>메모</dt><dd>'+esc(p.memo||'-')+'</dd><dt>증빙</dt><dd>'+attView(p.attachments,p.id)+'</dd>'+
+   (p.voided?'<dt>무효</dt><dd>'+esc(p.voidReason||'')+'</dd>':'')+'</dl>'+(hist?'<h3 style="margin:16px 0 8px">수정 이력</h3><div class="hist">'+hist+'</div>':'');
+  const foot=S.isOwner&&!p.voided?'<button type="button" class="btn danger" data-act="payVoid" data-id="'+esc(p.id)+'">무효 처리</button><button type="button" class="btn pri" data-act="payEdit" data-id="'+esc(p.id)+'">수정</button>':'';
+  openModal('지급 기록',body,'',null,foot);
+}
+function payVoidForm(id){
+  openModal('지급 기록 무효 처리','<label class="f"><span>사유 <b>*</b></span><input name="reason"></label>','무효 처리',async fd=>{
+    const reason=(fd.get('reason')||'').trim(); if(!reason) return '사유를 적어 주세요.';
+    if(await write(()=>sb.from('payments').update({voided:true,void_reason:reason,edit_reason:reason}).eq('id',id))){closeModal();toast('무효 처리했습니다')}
+  });
+}
+
+/* ---------- 내보내기 ---------- */
+function save(filename,data){
+  const type=/\.json$/.test(filename)?'application/json':/\.csv$/.test(filename)?'text/csv':'text/html';
+  const url=URL.createObjectURL(new Blob([data],{type:type+';charset=utf-8'}));
+  const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000); toast('저장했습니다');
+}
+function fileBase(){const w=worker();return '근로기록_'+(w?w.name:'')+'_'+S.month}
+function dlReport(){
+  const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>근로시간 확인서 '+S.month+'</title><style>body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:12px;color:#111;margin:24px}h1{font-size:20px;text-align:center;letter-spacing:.3em}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee}.meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;margin-bottom:12px}.sign{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:36px}.sign div{border-top:1px solid #333;padding-top:6px}@page{size:A4;margin:14mm}</style></head><body>'+reportBody(S.workerId,S.month)+'</body></html>';
+  save(fileBase()+'_확인서.html',html);
+}
+function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function dlCsv(){
+  const c=compute(S.workerId);
+  const es=S.entries.filter(e=>e.workerId===S.workerId&&e.date.slice(0,7)===S.month&&e.end).sort((a,b)=>a.start-b.start);
+  const head=['일자','요일','시작','종료','휴게(분)','근로(분)','연장(분)','야간(분)','시급','기본급','가산','장소','장소상세','업무분류','한일','결과물','기록방식','입력일시','사후입력사유','수정횟수','무효','무효사유'];
+  const rows=es.map(e=>{const p=c.per[e.id]||{};return [e.date,dow(e.date),hm(e.start),hm(e.end),+e.breakMin||0,workedMin(e),p.ot||0,p.night||0,p.rate||'',Math.round(p.base||0),Math.round((p.otP||0)+(p.nP||0)),e.place,e.placeDetail,e.category,e.tasks,e.output,e.method==='live'?'실시간':'사후입력',e.createdAt?new Date(e.createdAt).toLocaleString('ko-KR'):'',e.lateReason||'',(e.history||[]).length,e.voided?'Y':'',e.voidReason||'']});
+  save(fileBase()+'.csv','﻿'+[head,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n'));
+}
+function dlBackup(){
+  save('근로기록_전체백업_'+ymd(new Date())+'.json',JSON.stringify({exportedAt:new Date().toISOString(),config:S.config,workers:S.workers,entries:S.entries,payments:S.payments},null,1));
+}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-act]'); if(!t) return;
+  const a=t.dataset.act, id=t.dataset.id;
+  if(a==='modalBg'){ if(ev.target===t) closeModal(); return }
+  if(t.tagName==='A') return;
+  switch(a){
+    case 'tab': S.view=t.dataset.v; render(); window.scrollTo(0,0); break;
+    case 'closeModal': closeModal(); break;
+    case 'clockIn': clockIn(); break;
+    case 'breakToggle': breakToggle(); break;
+    case 'clockOut': clockOutForm(); break;
+    case 'entryNew': if(S.canWrite) entryForm(null); break;
+    case 'entryDetail': entryDetail(id); break;
+    case 'entryEdit': entryForm(S.entries.find(x=>x.id===id)); break;
+    case 'entryVoid': voidForm(id); break;
+    case 'entryRestore': (async()=>{if(await write(()=>sb.from('entries').update({voided:false,edit_reason:'무효 취소'}).eq('id',id))){closeModal();toast('되살렸습니다')}})(); break;
+    case 'logout': sb&&sb.auth.signOut(); break;
+    case 'monthPrev': S.month=shiftMonth(S.month,-1); render(); break;
+    case 'monthNext': S.month=shiftMonth(S.month,1); render(); break;
+    case 'workerNew': if(S.isOwner) workerForm(null); break;
+    case 'workerEdit': if(S.isOwner) workerForm(S.workers.find(x=>x.id===id)); break;
+    case 'configEdit': if(S.isOwner) configForm(); break;
+    case 'payNew': if(S.isOwner) payForm(null); break;
+    case 'payDetail': payDetail(id); break;
+    case 'payEdit': payForm(S.payments.find(x=>x.id===id)); break;
+    case 'payVoid': payVoidForm(id); break;
+    case 'approve': if(S.isOwner) approveForm(); break;
+    case 'photoView': photoView(t.dataset.key,+t.dataset.i); break;
+    case 'viewerBg': if(ev.target===t) document.getElementById('viewerLayer').innerHTML=''; break;
+    case 'viewerClose': document.getElementById('viewerLayer').innerHTML=''; break;
+    case 'attRm': S.formAtt.splice(+t.dataset.i,1); document.getElementById('attList').innerHTML=attChips(true); break;
+    case 'dlReport': dlReport(); break;
+    case 'dlCsv': dlCsv(); break;
+    case 'dlBackup': dlBackup(); break;
+  }
+});
+document.addEventListener('submit',async ev=>{
+  if(ev.target.id!=='mform') return; ev.preventDefault(); if(!modalSubmit) return;
+  const btn=ev.target.querySelector('button[type=submit]'); btn.disabled=true;
+  try{const err=await modalSubmit(new FormData(ev.target)); const m=document.getElementById('merr'); if(err&&m){m.textContent=err}}finally{if(btn.isConnected) btn.disabled=false}
+});
+document.addEventListener('change',async ev=>{
+  const t=ev.target;
+  if(t.id==='workerSel'){S.workerId=t.value;try{localStorage.setItem('wl.worker',t.value)}catch{} S.sel.place=null;S.sel.cat=null;render()}
+  else if(t.id==='selPlace') S.sel.place=t.value;
+  else if(t.id==='selCat') S.sel.cat=t.value;
+  else if(t.id==='showVoided'){S.showVoided=t.checked;render()}
+  else if(t.id==='livePhoto'&&t.files&&t.files.length){uploadLive([...t.files])}
+  else if(t.id==='attFile'&&t.files&&t.files.length){t.disabled=true; await uploadForm([...t.files]); t.disabled=false; t.value=''}
+});
+async function uploadForm(files){
+  if(!S.assets) return;
+  for(const f of files){
+    if(f.size>20*1024*1024){toast(f.name+': 20MB 이하만 올릴 수 있습니다');continue}
+    toast('첨부 올리는 중…');
+    try{const r=await S.assets.upload(f); S.formAtt.push({id:r.id,url:r.url,name:f.name.slice(0,80),type:f.type||'',at:Date.now()}); const l=document.getElementById('attList'); if(l) l.innerHTML=attChips(true); toast('첨부했습니다')}
+    catch(e){toast('첨부를 올리지 못했습니다')}
+  }
+}
+/* 캡처 붙여넣기(Ctrl+V): 입력 창이 열려 있으면 첨부로, 근무 중 오늘 기록 화면이면 작업 사진으로 */
+document.addEventListener('paste',ev=>{
+  const items=[...((ev.clipboardData&&ev.clipboardData.items)||[])];
+  const imgs=items.filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);
+  if(!imgs.length) return;
+  ev.preventDefault();
+  const n=new Date(), base='캡처_'+ymd(n).replace(/-/g,'')+'_'+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds());
+  const files=imgs.map((f,i)=>new File([f],base+(i?'_'+(i+1):'')+'.'+((f.type.split('/')[1]||'png').replace('jpeg','jpg')),{type:f.type}));
+  if(!S.canWrite||!S.assets) return toast('이 화면에서는 사진을 올릴 수 없습니다');
+  if(document.getElementById('attList')) return uploadForm(files);
+  if(document.querySelector('.modal')) return toast('이 창에서는 붙여 넣을 수 없습니다');
+  if(running()){ if(S.view!=='record'){S.view='record';render()} return uploadLive(files) }
+  toast('근무 중일 때 붙여 넣으면 작업 사진으로 올라갑니다');
+});
+document.addEventListener('input',ev=>{
+  const t=ev.target;
+  if(t.id==='selPlaceDetail') S.sel.placeDetail=t.value;
+  if(t.id==='photoNote') S.sel.photoNote=t.value;
+  const f=t.form; if(f&&f.id==='mform'&&f.elements.gross){const g=+f.elements.gross.value||0;let d=0;DED.forEach(([k])=>d+=(+f.elements['d_'+k].value||0));const o=document.getElementById('netOut');if(o) o.textContent=won(g-d)}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&document.querySelector('.modal')) closeModal()});
+
+init();
+})();
+</script>
+</body>
+</html>
