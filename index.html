@@ -45,6 +45,8 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:1
 .brand small{color:var(--muted);font-size:13px}
 .conn{font-size:12px;color:var(--muted)}
 html,body{margin:0}
+[hidden]{display:none!important}
+img{max-width:100%}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 .acct{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .auth{max-width:420px;margin:24px auto}
@@ -194,7 +196,7 @@ ul.check li b{display:block}
     <select class="wsel" id="workerSel" aria-label="근로자 선택" hidden></select>
     <div class="acct"><span class="conn" id="conn">연결 중…</span><button class="btn ghost" data-act="logout" id="logoutBtn" hidden>로그아웃</button></div>
   </header>
-  <nav class="tabs" role="tablist" id="tabs">
+  <nav class="tabs" role="tablist" id="tabs" hidden>
     <button data-act="tab" data-v="record" aria-selected="true">오늘 기록</button>
     <button data-act="tab" data-v="list" aria-selected="false">근로 내역</button>
     <button data-act="tab" data-v="pay" aria-selected="false">급여 계산</button>
