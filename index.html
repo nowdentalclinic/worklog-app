@@ -551,7 +551,8 @@ function vRecord(){
       '<label class="f"><span>업무 분류</span><select id="selCat">'+opts(c.cats,S.sel.cat)+'</select></label>'+
       '<label class="f full"><span>장소 상세 (외부 업무는 필수)</span><input id="selPlaceDetail" value="'+esc(S.sel.placeDetail)+'" placeholder="예: ○○은행 ○○지점, ○○구청, 치과기공소, 세무사 사무실"></label></div>'+
       (S.canWrite?'<div class="row"><button class="btn big pri" data-act="clockIn">근무 시작</button></div>':'')+
-      '<p class="small muted" style="margin:10px 0 0">시작을 누른 시각이 그대로 기록됩니다. 이미 끝난 근무는 <button class="btn ghost" data-act="entryNew">직접 입력</button>으로 남길 수 있고, 사후 입력으로 표시됩니다.</p>';
+      '<p class="small muted" style="margin:10px 0 0">시작을 누른 시각이 그대로 기록됩니다. 이미 끝난 근무는 <button class="btn ghost" data-act="entryNew">직접 입력</button>으로 남길 수 있고, 사후 입력으로 표시됩니다.</p>'+
+      '<div class="photos"><h3 style="margin:0 0 6px">작업 사진 · 캡처</h3><p class="small muted" style="margin:0"><b>근무 시작</b>을 누르면 여기에 <b>+ 사진 올리기</b> 버튼이 생깁니다. 일하는 중간에 결과물 사진을 올리거나, 화면을 캡처(Win+Shift+S)한 뒤 <b>Ctrl+V</b>로 붙여 넣으면 올린 시각과 함께 그 근무에 남습니다. 끝난 근무에는 직접 입력 창의 첨부로 붙일 수 있습니다.</p></div>';
   }
   card+='</section>';
 
